@@ -1407,10 +1407,14 @@ const CURRENT_CURRENCY = 'USD';
     const effectiveBilling = getEffectiveBillingData();
     const calc = getCheckoutCalculation();
     const earnedPts = calc ? (parseFloat(calc.points_earned) || 0) : parseFloat((parseFloat(totals.subtotal) / 10).toFixed(1));
+    const visitorId = typeof window !== 'undefined' && typeof window.getEbVisitorId === 'function'
+      ? window.getEbVisitorId()
+      : null;
 
     return {
       existingOrderId: existingOrderId > 0 ? existingOrderId : undefined,
       existingOrderKey: existingOrderKey || undefined,
+      visitorId: visitorId || undefined,
       currency: CURRENT_CURRENCY,
       billing: {
         first_name: effectiveBilling.first_name,

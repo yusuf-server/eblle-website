@@ -1,15 +1,32 @@
 /**
- * 主动向 Airwallex 查询 PaymentIntent 状态，确认 SUCCEEDED 后安全更新 WooCommerce 订单
+ * 主动向 Airwallex 查询 PaymentIntent 状态，确认 SUCCEEDED 后安全更新 WooCommerce 订单及上报经营分析埋点
  */
 import type { APIRoute } from 'astro';
 import { getEnv, validateAirwallexEnv } from '../../../lib/env';
 import { getAirwallexAccessToken, getAirwallexBaseUrl } from '../../../lib/airwallex';
+import { trackServerEvent } from '../../../lib/analytics';
 
 export const prerender = false;
 
 interface RequestBody {
   intentId: string;
   orderId: number;
+}
+
+const FX_TO_USD: Record<string, number> = {
+  USD: 1,
+  EUR: 1.087,
+  GBP: 1.266,
+  CAD: 0.735,
+  AUD: 0.65,
+  JPY: 0.0067,
+};
+
+function toUsdAmount(amount: number, currency: string): number {
+  const cur = String(currency || 'USD').toUpperCase();
+  if (cur === 'USD') return Number(amount.toFixed(2));
+  const rate = FX_TO_USD[cur] || 1;
+  return Number((amount * rate).toFixed(2));
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -34,18 +51,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const wcAuth = btoa(`${env.WC_CONSUMER_KEY}:${env.WC_CONSUMER_SECRET}`);
 
-    // 1. 幂等校验：若订单已更新过，直接返回成功
+    // 1. 幂等校验：若订单已由 Webhook 或前一次请求更新过，直接返回成功且不再重复上报
+    let existingOrder: any = null;
     const checkRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${orderId}`, {
       headers: { Authorization: `Basic ${wcAuth}` },
     });
     if (checkRes.ok) {
-      const existing = await checkRes.json();
-      if (existing.status === 'processing' || existing.status === 'completed') {
+      existingOrder = await checkRes.json();
+      if (existingOrder.status === 'processing' || existingOrder.status === 'completed' || existingOrder.status === 'refunded') {
         return new Response(
           JSON.stringify({
             success: true,
             status: 'SUCCEEDED',
-            transactionId: existing.transaction_id || intentId,
+            transactionId: existingOrder.transaction_id || intentId,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -93,14 +111,57 @@ export const POST: APIRoute = async ({ request, locals }) => {
             { key: '_airwallex_attempt_id', value: attemptId },
             { key: '_airwallex_payment_status', value: 'SUCCEEDED' },
             { key: '_airwallex_captured_at', value: new Date().toISOString() },
+            { key: '_eb_analytics_paid_reported', value: 'yes' },
           ],
         }),
       });
 
-      if (!wcUpdateRes.ok) {
-        const wcErr = await wcUpdateRes.text();
-        console.error('⚠️ WooCommerce 更新订单状态失败:', wcErr);
-      }
+      const updatedOrder = wcUpdateRes.ok ? await wcUpdateRes.json() : existingOrder;
+
+      // 3. 首次支付成功，上报 order_paid（与 webhook.ts 严格互斥防重）
+      const metaList = Array.isArray(updatedOrder?.meta_data) ? updatedOrder.meta_data : [];
+      const savedVisitorId =
+        metaList.find((m: any) => m.key === '_eb_visitor_id')?.value ||
+        intentData.metadata?.eb_visitor_id ||
+        null;
+      let savedGeo: any = {};
+      try {
+        const geoRaw = metaList.find((m: any) => m.key === '_eb_analytics_geo')?.value;
+        if (geoRaw) savedGeo = JSON.parse(geoRaw);
+      } catch {}
+
+      const cf = (request as any).cf || {};
+      const rawAmount = parseFloat(String(intentData.amount || updatedOrder?.total || '0')) || 0;
+      const rawCurrency = String(intentData.currency || updatedOrder?.currency || 'USD').toUpperCase();
+
+      const orderItems = Array.isArray(updatedOrder?.line_items) ? updatedOrder.line_items : [];
+
+      await trackServerEvent({
+        eventType: 'order_paid',
+        orderId: String(orderId),
+        userId: updatedOrder?.billing?.email || intentData.customer?.email || null,
+        visitorId: savedVisitorId || savedGeo.visitorId || null,
+        country:
+          savedGeo.country ||
+          cf.country ||
+          request.headers.get('cf-ipcountry') ||
+          updatedOrder?.billing?.country ||
+          'UNKNOWN',
+        ip: savedGeo.ip || request.headers.get('cf-connecting-ip') || '',
+        lat: savedGeo.lat ?? (cf.latitude ? Number(cf.latitude) : null),
+        lng: savedGeo.lng ?? (cf.longitude ? Number(cf.longitude) : null),
+        paymentMethod: 'airwallex_card',
+        amount: toUsdAmount(rawAmount, rawCurrency),
+        currency: 'USD',
+        meta: {
+          items: orderItems.map((it: any) => ({
+            title: it.name || it.title || '',
+            qty: Number(it.quantity) || 1,
+            price: Number(it.price || 0),
+            image: it.image?.src || (typeof it.image === 'string' ? it.image : ''),
+          })),
+        },
+      });
 
       return new Response(
         JSON.stringify({ success: true, status: 'SUCCEEDED', transactionId: attemptId }),
@@ -108,7 +169,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // 若仍在处理中或失败
     const failureMsg =
       intentData.latest_payment_attempt?.failure_details?.message ||
       intentData.latest_payment_attempt?.authentication_data?.ds_data?.challenge_status ||

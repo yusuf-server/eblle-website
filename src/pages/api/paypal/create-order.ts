@@ -18,6 +18,7 @@ interface LineItemInput {
 interface RequestBody {
   existingOrderId?: number;
   existingOrderKey?: string;
+  visitorId?: string;
   currency?: string;
   billing: {
     first_name: string;
@@ -64,7 +65,7 @@ function normalizeCountryCode(country: string): string {
 
   const countryMap: Record<string, string> = {
     'ALBANIA': 'AL', 'ALGERIA': 'DZ', 'AMERICAN SAMOA': 'AS', 'ANDORRA': 'AD', 'ANGOLA': 'AO',
-    'ARGENTINA': 'AR', 'ARMENIA': 'AM', 'AUSTRALIA': 'AU', 'AUSTRIA': 'AT', 'BAHRAIN': 'BH',
+    'ARGENTINA': 'AR', 'Armenia': 'AM', 'AUSTRALIA': 'AU', 'AUSTRIA': 'AT', 'BAHRAIN': 'BH',
     'BANGLADESH': 'BD', 'BARBADOS': 'BB', 'BELARUS': 'BY', 'BELGIUM': 'BE', 'BENIN': 'BJ',
     'BOLIVIA': 'BO', 'BRAZIL': 'BR', 'BRUNEI': 'BN', 'BULGARIA': 'BG', 'CANADA': 'CA',
     'CAPE VERDE': 'CV', 'CHAD': 'TD', 'CHILE': 'CL', 'CHINA': 'CN',
@@ -125,6 +126,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     const {
       existingOrderId = 0,
       existingOrderKey = '',
+      visitorId = '',
       billing,
       shipping,
       shippingMethod = 'standard',
@@ -137,6 +139,16 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       coupon_lines = [],
       currency = 'USD'
     } = body;
+
+    // 提取买家真实地理与归因信息（在客户端直连请求时提取，避免后续回调拿到网关机房 IP）
+    const cf = (request as any).cf || {};
+    const analyticsGeoMeta = JSON.stringify({
+      visitorId: visitorId || null,
+      country: cf.country || request.headers.get('cf-ipcountry') || normalizeCountryCode(billing?.country || 'US'),
+      ip: request.headers.get('cf-connecting-ip') || '',
+      lat: cf.latitude ? Number(cf.latitude) : null,
+      lng: cf.longitude ? Number(cf.longitude) : null,
+    });
 
     const wcAuth = btoa(`${env.WC_CONSUMER_KEY}:${env.WC_CONSUMER_SECRET}`);
 
@@ -152,6 +164,20 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
           const keyMatches = !existingOrderKey || candidate.order_key === existingOrderKey;
           if (candidate.status === 'pending' && keyMatches) {
             wcOrder = candidate;
+            // 复用订单时也同步更新最新 visitorId 与地理快照
+            await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Basic ${wcAuth}`,
+              },
+              body: JSON.stringify({
+                meta_data: [
+                  ...(visitorId ? [{ key: '_eb_visitor_id', value: String(visitorId) }] : []),
+                  { key: '_eb_analytics_geo', value: analyticsGeoMeta },
+                ],
+              }),
+            }).catch(() => {});
           }
         }
       } catch (e) {
@@ -203,8 +229,12 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       }
 
       const metaData: Array<{ key: string; value: string }> = [
-        { key: '_payment_pending', value: 'yes' }
+        { key: '_payment_pending', value: 'yes' },
+        { key: '_eb_analytics_geo', value: analyticsGeoMeta },
       ];
+      if (visitorId) {
+        metaData.push({ key: '_eb_visitor_id', value: String(visitorId) });
+      }
       if (Number(pointsSpent) > 0) {
         metaData.push({ key: '_eb_points_spent', value: String(pointsSpent) });
       }
@@ -215,7 +245,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         metaData.push({ key: '_eb_applied_offers', value: appliedOffers.join(' | ') });
       }
 
-      // 借用订单内第一个真实商品的 product_id 作为圣诞免费礼盒的合法商品引用，满足 WooCommerce REST API 必填校验
       const firstValidItem = line_items.find(
         (it) => !it.isXmasMysteryGift && Number(it.product_id) > 0
       );
@@ -233,7 +262,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
           const qty = Number(item.quantity) || 1;
           const unitPrice = Number(item.price);
 
-          // 圣诞刮刮乐免费实物礼物：使用合法 product_id 满足 WC 接口校验，但覆写礼盒名称与 $0.00 价格
           if (item.isXmasMysteryGift || Number(item.product_id) === 0) {
             return {
               product_id: fallbackGiftProductId,
@@ -287,7 +315,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
       wcOrder = await wcOrderRes.json();
 
-      // 补齐非优惠券特权折扣（VIP 会员折扣 / $200大礼包 / 积分抵扣 / 圣诞阶梯满减）
+      // 补齐非优惠券特权折扣
       const wcCouponDiscount = parseFloat(wcOrder.discount_total || '0') || 0;
       const numericDiscountTotal = Number(discountTotal) || 0;
       const remainingPrivilegeDiscount = Math.max(0, parseFloat((numericDiscountTotal - wcCouponDiscount).toFixed(2)));

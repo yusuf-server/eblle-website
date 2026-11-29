@@ -1,0 +1,21 @@
+---
+// src/pages/admin/analytics.astro
+import AnalyticsDashboard from '../../components/admin/AnalyticsDashboard';
+import '../../styles/global.css';
+import '../../styles/tailwind.css';
+
+export const prerender = false;
+---
+
+<!doctype html>
+<html lang="zh-CN" style="margin: 0; padding: 0;">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Ebbelle Analytics · 独立站经营分析与 3D 实时监控</title>
+  </head>
+  <body>
+    <AnalyticsDashboard client:only="react" />
+  </body>
+</html>

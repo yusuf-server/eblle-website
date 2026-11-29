@@ -67,6 +67,193 @@ const WP_API_BASE = import.meta.env.PUBLIC_WC_STORE_URL || import.meta.env.WC_ST
     <script is:inline src="/scripts/shop-quick-order.js"></script>
     <!-- Global Quick Order Script - Basic fallback - Load SECOND -->
     <script is:inline src="/scripts/quick-order-global.js"></script>
+    <!-- src/layouts/Layout.astro 底部注入（压缩后约 1.3KB，0 页面加载阻塞） -->
+{!Astro.url.pathname.startsWith('/admin') && (
+  <script is:inline>
+    (function () {
+      var ENDPOINT = '/api/track';
+      var VID_KEY = '_eb_vid';
+      var SID_KEY = '_eb_sid';
+      var SRC_KEY = '_eb_src';
+
+      var vid = localStorage.getItem(VID_KEY);
+      if (!vid) {
+        vid = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now());
+        localStorage.setItem(VID_KEY, vid);
+      }
+
+      var today = new Date().toISOString().slice(0, 10);
+      var isNewSession = sessionStorage.getItem(SID_KEY) !== today;
+      if (isNewSession) sessionStorage.setItem(SID_KEY, today);
+
+      function detectTrafficSource() {
+        var saved = sessionStorage.getItem(SRC_KEY);
+        if (saved && !isNewSession) return saved;
+        var params = new URLSearchParams(location.search);
+        var utm = (params.get('utm_source') || '').toLowerCase();
+        var ref = (document.referrer || '').toLowerCase();
+        var src = 'Direct (直接访问)';
+        var check = utm + ' ' + ref;
+
+        if (/chatgpt|openai|perplexity|claude\.ai|gemini\.google|copilot\.microsoft|you\.com|phind/.test(check)) {
+          if (check.indexOf('chatgpt') !== -1 || check.indexOf('openai') !== -1) src = 'AI · ChatGPT';
+          else if (check.indexOf('perplexity') !== -1) src = 'AI · Perplexity';
+          else if (check.indexOf('claude') !== -1) src = 'AI · Claude';
+          else if (check.indexOf('gemini') !== -1) src = 'AI · Gemini';
+          else src = 'AI · 搜索引擎推荐';
+        } else if (/tiktok/.test(check)) src = '社媒 · TikTok';
+        else if (/instagram/.test(check)) src = '社媒 · Instagram';
+        else if (/facebook|fb\.com|meta/.test(check)) src = '社媒 · Facebook';
+        else if (/pinterest/.test(check)) src = '社媒 · Pinterest';
+        else if (/youtube|youtu\.be/.test(check)) src = '社媒 · YouTube';
+        else if (/reddit/.test(check)) src = '社媒 · Reddit';
+        else if (/google\./.test(check)) src = '搜索 · Google';
+        else if (/bing\.com/.test(check)) src = '搜索 · Bing';
+        else if (ref && ref.indexOf(location.hostname) === -1) {
+          try { src = '外链 · ' + new URL(document.referrer).hostname; } catch (e) {}
+        }
+        sessionStorage.setItem(SRC_KEY, src);
+        return src;
+      }
+
+      var trafficSource = detectTrafficSource();
+
+      function extractProductContext(targetEl) {
+        var info = {};
+        try {
+          var card = targetEl && targetEl.closest ? targetEl.closest('article, .product-card, .prod-card, .product-item, .quick-order-modal, .quick-order-mobile-sheet, main') : null;
+          var titleEl = (card && card.querySelector('h1, h2, h3, .product-title, .quick-order-title, .mobile-sheet-title')) || document.querySelector('h1');
+          var imgEl = (card && card.querySelector('img')) || document.querySelector('.quick-order-main-image img, main img');
+          var ogImg = document.querySelector('meta[property="og:image"]');
+          var ogTitle = document.querySelector('meta[property="og:title"]');
+
+          var title = (titleEl && titleEl.innerText ? titleEl.innerText.trim() : '') || (ogTitle ? ogTitle.getAttribute('content') : '') || document.title;
+          var image = (imgEl && (imgEl.currentSrc || imgEl.src)) || (ogImg ? ogImg.getAttribute('content') : '') || '';
+
+          if (title) info.product_title = title.slice(0, 80);
+          if (image && image.indexOf('data:') !== 0) info.product_image = image;
+        } catch (e) {}
+        return info;
+      }
+
+      // 自动读取本地存储中的实时购物车（兼容常见 cart key，删除商品后自动同步最新快照）
+      function readLocalCartSnapshot() {
+        try {
+          var keys = ['ebbelle_cart', 'eb_cart', 'cart', 'shopping_cart'];
+          for (var i = 0; i < keys.length; i++) {
+            var raw = localStorage.getItem(keys[i]);
+            if (!raw) continue;
+            var parsed = JSON.parse(raw);
+            var list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+            if (list) {
+              return list.slice(0, 20).map(function (it) {
+                return {
+                  title: String(it.name || it.title || it.product_title || '商品').slice(0, 80),
+                  image: it.image || it.img || it.thumbnail || '',
+                  qty: Number(it.quantity || it.qty || 1),
+                  price: Number(it.price || 0),
+                  variant: it.variant || it.attributes || ''
+                };
+              });
+            }
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function getUserId() {
+        try {
+          if (window.__USER__ && (window.__USER__.email || window.__USER__.id)) {
+            return String(window.__USER__.email || window.__USER__.id);
+          }
+          var u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('ebbelle_user') || 'null');
+          return u && (u.email || u.id) ? String(u.email || u.id) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function send(eventType, meta, newSess) {
+        var payload = JSON.stringify({
+          event_type: eventType,
+          visitor_id: vid,
+          user_id: getUserId(),
+          page_url: location.pathname + location.search,
+          page_title: (document.title || '').slice(0, 80),
+          traffic_source: trafficSource,
+          is_new_session: !!newSess,
+          meta: meta || {}
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(ENDPOINT, payload);
+        } else {
+          fetch(ENDPOINT, { method: 'POST', body: payload, keepalive: true }).catch(function () {});
+        }
+      }
+
+      var cartSyncTimer = null;
+      function scheduleCartSync(explicitItems) {
+        clearTimeout(cartSyncTimer);
+        cartSyncTimer = setTimeout(function () {
+          var items = Array.isArray(explicitItems) ? explicitItems : readLocalCartSnapshot();
+          if (items !== null) {
+            send('cart_sync', { cart_items: items }, false);
+          }
+        }, 450);
+      }
+
+      window.ebTrack = send;
+      window.ebSyncCart = scheduleCartSync;
+      window.getEbVisitorId = function () { return vid; };
+
+      var firePage = function () {
+        var path = location.pathname;
+        var ctx = extractProductContext(null);
+        send('page_view', ctx, isNewSession);
+        if (path.indexOf('/products/') !== -1 || path.indexOf('/product/') !== -1) {
+          send('view_item', ctx, false);
+        }
+        if (path.indexOf('/checkout') !== -1) {
+          send('begin_checkout', {}, false);
+        }
+        scheduleCartSync();
+      };
+
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(firePage, { timeout: 2000 });
+      } else {
+        setTimeout(firePage, 300);
+      }
+
+      // 监听加购及购物车删除/数量增减操作
+      document.addEventListener('click', function (e) {
+        var target = e.target;
+        if (!target || !target.closest) return;
+
+        // 1. 加购按钮
+        var addBtn = target.closest('[data-track], .add-to-cart, .quick-order-add-btn, .mobile-quick-add-btn, [name="add"]');
+        if (addBtn) {
+          var customEvt = addBtn.getAttribute('data-track') || 'add_to_cart';
+          var metaObj = extractProductContext(addBtn);
+          metaObj.label = (addBtn.innerText || '').trim().slice(0, 30);
+          var rawMeta = addBtn.getAttribute('data-meta');
+          if (rawMeta) {
+            try { Object.assign(metaObj, JSON.parse(rawMeta)); } catch (err) {}
+          }
+          send(customEvt, metaObj, false);
+          scheduleCartSync();
+          return;
+        }
+
+        // 2. 购物车抽屉或购物车页里的删除/移除/增减数量按钮（同步最新购物车状态）
+        var cartAction = target.closest('.cart-remove, .remove-item, [data-remove-item], .cart-qty-btn, [aria-label*="Remove"], [aria-label*="Delete"]');
+        if (cartAction) {
+          scheduleCartSync();
+        }
+      }, { passive: true });
+    })();
+  </script>
+)}
   </body>
 </html>
 

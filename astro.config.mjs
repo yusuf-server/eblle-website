@@ -2,17 +2,27 @@
 import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 
+import react from '@astrojs/react';
+
 // https://astro.build/config
 export default defineConfig({
   output: 'server',
+
   adapter: cloudflare({
     mode: 'directory',
     imageService: 'compile',
     platformProxy: {
-      enabled: true // 必须开启以支持 cloudflare:workers 和本地 preview 绑定
-    }
+    enabled: true,
+    configPath: 'wrangler.toml',
+    persist: true, // 纯本地模拟 KV/存储，不连接远程账号
+  },
+  remoteBindings: false, // 强制使用本地模拟 KV/AI，不连 Cloudflare 远程节点
   }),
+
   vite: {
+    server: {
+      allowedHosts: ['.trycloudflare.com'],
+    },
     ssr: {
       external: [
         'node:util', 'node:stream', 'node:path', 'node:http', 'node:https', 
@@ -20,5 +30,7 @@ export default defineConfig({
         'node:assert', 'node:tty', 'node:events', 'node:http2', 'node:zlib'
       ]
     }
-  }
+  },
+
+  integrations: [react()]
 });

@@ -24,6 +24,7 @@ interface LineItemInput {
 interface RequestBody {
   existingOrderId?: number;
   existingOrderKey?: string;
+  visitorId?: string;
   currency?: string;
   billing: {
     first_name: string;
@@ -76,6 +77,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     const {
       existingOrderId = 0,
       existingOrderKey = '',
+      visitorId = '',
       billing,
       shipping,
       shippingMethod = 'standard',
@@ -89,9 +91,19 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       currency = 'USD',
     } = body;
 
+    // 提取买家真实地理与归因信息（避免后续异步 Webhook 回调拿到机房 IP）
+    const cf = (request as any).cf || {};
+    const analyticsGeoMeta = JSON.stringify({
+      visitorId: visitorId || null,
+      country: cf.country || request.headers.get('cf-ipcountry') || normalizeCountryCode(billing?.country || 'US'),
+      ip: request.headers.get('cf-connecting-ip') || '',
+      lat: cf.latitude ? Number(cf.latitude) : null,
+      lng: cf.longitude ? Number(cf.longitude) : null,
+    });
+
     const wcAuth = btoa(`${env.WC_CONSUMER_KEY}:${env.WC_CONSUMER_SECRET}`);
 
-   // 1. 检查是否可复用已有的 Pending 订单（防止切换支付方式或更新账单地址时重复建单）
+    // 1. 检查是否可复用已有的 Pending 订单（防止切换支付方式或更新账单地址时重复建单）
     let wcOrder: any = null;
     if (Number(existingOrderId) > 0) {
       try {
@@ -103,7 +115,12 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
           const keyMatches = !existingOrderKey || candidate.order_key === existingOrderKey;
           if (candidate.status === 'pending' && keyMatches) {
             wcOrder = candidate;
-            const updatePayload: any = {};
+            const updatePayload: any = {
+              meta_data: [
+                ...(visitorId ? [{ key: '_eb_visitor_id', value: String(visitorId) }] : []),
+                { key: '_eb_analytics_geo', value: analyticsGeoMeta },
+              ],
+            };
             if (candidate.payment_method !== 'airwallex_card') {
               updatePayload.payment_method = 'airwallex_card';
               updatePayload.payment_method_title = 'Credit / Debit Card (Airwallex)';
@@ -115,18 +132,16 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
                 country: normalizeCountryCode(billing.country || candidate.billing?.country || 'US'),
               };
             }
-            if (Object.keys(updatePayload).length > 0) {
-              const switchRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
-                method: 'PUT',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Basic ${wcAuth}`,
-                },
-                body: JSON.stringify(updatePayload),
-              });
-              if (switchRes.ok) {
-                wcOrder = await switchRes.json();
-              }
+            const switchRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Basic ${wcAuth}`,
+              },
+              body: JSON.stringify(updatePayload),
+            });
+            if (switchRes.ok) {
+              wcOrder = await switchRes.json();
             }
           }
         }
@@ -135,7 +150,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       }
     }
 
-    // 2. 若无有效 Pending 订单，则新建 WooCommerce 订单（完全对齐 PayPal 建单逻辑）
+    // 2. 若无有效 Pending 订单，则新建 WooCommerce 订单
     if (!wcOrder) {
       if (!billing?.email || !billing?.first_name || !billing?.last_name) {
         return new Response(JSON.stringify({ error: 'Missing required billing information' }), {
@@ -186,7 +201,11 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
       const metaData: Array<{ key: string; value: string }> = [
         { key: '_payment_pending', value: 'yes' },
+        { key: '_eb_analytics_geo', value: analyticsGeoMeta },
       ];
+      if (visitorId) {
+        metaData.push({ key: '_eb_visitor_id', value: String(visitorId) });
+      }
       if (Number(pointsSpent) > 0) {
         metaData.push({ key: '_eb_points_spent', value: String(pointsSpent) });
       }
@@ -304,7 +323,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     const orderShipping = wcOrder.shipping || shipping || {};
     const finalShippingIso = normalizeCountryCode(orderShipping.country || orderBilling.country || 'US');
 
-    // 3. 获取 Airwallex Access Token 并创建 PaymentIntent（传入实物风控所需的完整客户/商品/收货地址信息）
+    // 3. 获取 Airwallex Access Token 并创建 PaymentIntent
     const token = await getAirwallexAccessToken(env);
     const awxBaseUrl = getAirwallexBaseUrl(env);
 
@@ -330,6 +349,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       metadata: {
         wc_order_id: String(wcOrder.id),
         wc_order_key: String(wcOrder.order_key || ''),
+        ...(visitorId ? { eb_visitor_id: String(visitorId) } : {}),
       },
       customer: {
         email: orderBilling.email || '',
