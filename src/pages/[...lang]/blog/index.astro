@@ -5,8 +5,6 @@ import Footer from '../../../components/Footer.astro';
 import CartDrawer from '../../../components/CartDrawer.astro';
 import AuthModal from '../../../components/AuthModal.astro';
 import { SUPPORTED_LOCALES, type SupportedLocale, addLocalePrefix } from '../../../lib/i18n/utils';
-// [slug].astro 里还有这一行也要改：
-import { wcRequest } from '../../../lib/woocommerce';
 
 export const prerender = false;
 
@@ -27,6 +25,7 @@ const WP_BASE = (import.meta.env.PUBLIC_WC_STORE_URL || import.meta.env.WC_STORE
 
 const pageParam = Math.max(1, parseInt(Astro.url.searchParams.get('page') || '1', 10) || 1);
 const categorySlugParam = (Astro.url.searchParams.get('category') || '').trim();
+const forceRefresh = Astro.url.searchParams.get('refresh') === '1';
 const perPage = 9;
 
 interface WpCategory {
@@ -43,14 +42,7 @@ interface BlogPostItem {
   author: string;
   dateFormatted: string;
   image: string;
-  categorySlugs: string[];
-  categoryNames: string[];
 }
-
-let activeCategories: WpCategory[] = [];
-let posts: BlogPostItem[] = [];
-let totalPages = 1;
-let totalPosts = 0;
 
 function decodeHtmlEntities(str: string): string {
   return String(str || '')
@@ -82,68 +74,114 @@ function formatEnglishDate(isoDate: string): string {
   }
 }
 
-try {
-  // 1. 拉取有文章的 WordPress 博客分类（hide_empty=true + count > 0 双重过滤）
-  const catRes = await fetch(`${WP_BASE}/wp-json/wp/v2/categories?per_page=50&hide_empty=true&orderby=count&order=desc`);
-  if (catRes.ok) {
-    const rawCats = await catRes.json();
-    if (Array.isArray(rawCats)) {
-      activeCategories = rawCats
-        .filter((c: any) => Number(c.count) > 0 && c.slug !== 'uncategorized')
-        .map((c: any) => ({
-          id: Number(c.id),
-          name: decodeHtmlEntities(c.name),
-          slug: String(c.slug),
-          count: Number(c.count),
-        }));
+async function fetchBlogIndexData() {
+  const cache = (caches as any)?.default;
+  const cacheUrl = new URL(`${Astro.url.origin}/__internal_blog_index_v2`);
+  cacheUrl.searchParams.set('page', String(pageParam));
+  cacheUrl.searchParams.set('cat', categorySlugParam);
+  const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
+
+  if (cache && !forceRefresh) {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      return await hit.json();
     }
   }
 
-  // 2. 构建文章查询参数
+  let cats: WpCategory[] = [];
+  const catUrl = `${WP_BASE}/wp-json/wp/v2/categories?per_page=50&hide_empty=true&orderby=count&order=desc&_fields=id,name,slug,count`;
+
   const postUrl = new URL(`${WP_BASE}/wp-json/wp/v2/posts`);
   postUrl.searchParams.set('per_page', String(perPage));
   postUrl.searchParams.set('page', String(pageParam));
-  postUrl.searchParams.set('_embed', '1');
   postUrl.searchParams.set('status', 'publish');
+  postUrl.searchParams.set('_embed', 'wp:featuredmedia');
+  postUrl.searchParams.set('_fields', 'id,slug,title,date,_links,_embedded');
 
-  if (categorySlugParam) {
-    const matchedCat = activeCategories.find((c) => c.slug === categorySlugParam);
-    if (matchedCat) {
-      postUrl.searchParams.set('categories', String(matchedCat.id));
-    }
+  let rawCats: any = [];
+  let postsRes: Response;
+
+  if (!categorySlugParam) {
+    const [cRes, pRes] = await Promise.all([
+      fetch(catUrl),
+      fetch(postUrl.toString())
+    ]);
+    if (cRes.ok) rawCats = await cRes.json();
+    postsRes = pRes;
+  } else {
+    const cRes = await fetch(catUrl);
+    if (cRes.ok) rawCats = await cRes.json();
+    const matched = Array.isArray(rawCats) ? rawCats.find((c: any) => c.slug === categorySlugParam) : null;
+    if (matched) postUrl.searchParams.set('categories', String(matched.id));
+    postsRes = await fetch(postUrl.toString());
   }
 
-  const postsRes = await fetch(postUrl.toString());
+  if (Array.isArray(rawCats)) {
+    cats = rawCats
+      .filter((c: any) => Number(c.count) > 0 && c.slug !== 'uncategorized')
+      .map((c: any) => ({
+        id: Number(c.id),
+        name: decodeHtmlEntities(c.name),
+        slug: String(c.slug),
+        count: Number(c.count),
+      }));
+  }
+
+  let parsedPosts: BlogPostItem[] = [];
+  let pagesTotal = 1;
+
   if (postsRes.ok) {
-    totalPages = Math.max(1, parseInt(postsRes.headers.get('X-WP-TotalPages') || '1', 10) || 1);
-    totalPosts = parseInt(postsRes.headers.get('X-WP-Total') || '0', 10) || 0;
+    pagesTotal = Math.max(1, parseInt(postsRes.headers.get('X-WP-TotalPages') || '1', 10) || 1);
     const rawPosts = await postsRes.json();
 
     if (Array.isArray(rawPosts)) {
-      posts = rawPosts.map((p: any) => {
+      parsedPosts = rawPosts.map((p: any) => {
         const embeddedMedia = p._embedded?.['wp:featuredmedia']?.[0];
         const featuredImg =
-          embeddedMedia?.media_details?.sizes?.large?.source_url ||
           embeddedMedia?.media_details?.sizes?.medium_large?.source_url ||
+          embeddedMedia?.media_details?.sizes?.large?.source_url ||
           embeddedMedia?.source_url ||
           'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=800&q=80';
-
-        const embeddedAuthor = p._embedded?.author?.[0]?.name || 'E.B.BELLE';
-        const embeddedTerms = p._embedded?.['wp:term']?.[0] || [];
 
         return {
           id: Number(p.id),
           slug: String(p.slug),
           title: decodeHtmlEntities(p.title?.rendered || 'Untitled Story'),
-          author: String(embeddedAuthor).toUpperCase(),
+          // 强制统一作者名称为 E.B.belle
+          author: 'E.B.belle',
           dateFormatted: formatEnglishDate(p.date),
           image: featuredImg,
-          categorySlugs: embeddedTerms.map((t: any) => String(t.slug)),
-          categoryNames: embeddedTerms.map((t: any) => decodeHtmlEntities(t.name)),
         };
       });
     }
   }
+
+  const payload = { activeCategories: cats, posts: parsedPosts, totalPages: pagesTotal };
+
+  if (cache && parsedPosts.length > 0) {
+    await cache.put(
+      cacheKey,
+      new Response(JSON.stringify(payload), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=300, s-maxage=600',
+        },
+      })
+    );
+  }
+
+  return payload;
+}
+
+let activeCategories: WpCategory[] = [];
+let posts: BlogPostItem[] = [];
+let totalPages = 1;
+
+try {
+  const data = await fetchBlogIndexData();
+  activeCategories = data.activeCategories || [];
+  posts = data.posts || [];
+  totalPages = data.totalPages || 1;
 } catch (err) {
   console.error('[Blog Index] 拉取 WordPress 博客数据异常:', err);
 }
@@ -174,7 +212,7 @@ function buildBlogPageUrl(targetPage: number, targetCategory: string): string {
 
 // 边缘短时缓存（5分钟），降低 WordPress 压力
 if (Astro.response) {
-  Astro.response.headers.set('Cache-Control', 'public, max-age=120, s-maxage=300');
+  Astro.response.headers.set('Cache-Control', 'public, max-age=120, s-maxage=600');
 }
 ---
 
@@ -555,8 +593,11 @@ if (Astro.response) {
     font-weight: 400;
     letter-spacing: 0.1em;
     color: #8c857b;
-    text-transform: uppercase;
     margin-bottom: 8px;
+  }
+
+  .meta-date {
+    text-transform: uppercase;
   }
 
   .meta-sep {
