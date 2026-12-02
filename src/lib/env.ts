@@ -23,6 +23,10 @@ export interface Env {
   AIRWALLEX_CLIENT_ID?: string;
   AIRWALLEX_API_KEY?: string;
   AIRWALLEX_WEBHOOK_SECRET?: string;
+
+  // Google OAuth
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 /**
@@ -51,6 +55,8 @@ export function getEnv(_context?: any): Env {
     AIRWALLEX_CLIENT_ID: pick('AIRWALLEX_CLIENT_ID'),
     AIRWALLEX_API_KEY: pick('AIRWALLEX_API_KEY'),
     AIRWALLEX_WEBHOOK_SECRET: pick('AIRWALLEX_WEBHOOK_SECRET'),
+    GOOGLE_CLIENT_ID: pick('GOOGLE_CLIENT_ID'),
+    GOOGLE_CLIENT_SECRET: pick('GOOGLE_CLIENT_SECRET'),
   };
 }
 

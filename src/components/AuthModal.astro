@@ -660,10 +660,32 @@ for (const locale of SUPPORTED_LOCALES) {
 
   // Google 认证触发入口
   function handleGoogleAuth() {
-    console.log('Initiating Google OAuth Flow...');
-    // TODO: 对接后端认证路由
-    alert('Google OAuth integration coming soon');
+    const btn = document.querySelector('.btn-google-auth');
+    const btnText = document.getElementById('googleBtnText');
+    if (btn) btn.style.pointerEvents = 'none';
+    if (btnText) btnText.textContent = 'Connecting to Google...';
+
+    const currentUrl = window.location.pathname + window.location.search;
+    window.location.href = `/api/auth/google?redirect=${encodeURIComponent(currentUrl)}`;
   }
+
+  // 检测 URL 中是否带有 Google 登录失败提示参数
+  document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('auth_error');
+    if (authError) {
+      openAuthModal('login');
+      showAuthMessage(
+        authError === 'cancelled'
+          ? 'Google sign-in was cancelled.'
+          : 'Google sign-in failed. Please try again or sign in with email.',
+        'error'
+      );
+      params.delete('auth_error');
+      const cleanUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  });
 
   // 处理登录提交
   async function handleLoginSubmit(e) {
