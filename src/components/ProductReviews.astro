@@ -1,0 +1,1040 @@
+---
+interface Props {
+  productId: number;
+  productName: string;
+  initialRating?: string;
+  initialCount?: number;
+}
+
+const {
+  productId,
+  productName,
+  initialRating = '5.0',
+  initialCount = 0,
+} = Astro.props;
+---
+
+<section class="customer-reviews-module" id="customerReviewsSection" data-product-id={productId}>
+  <!-- 1. 顶部评分总览 + 操作栏 -->
+  <div class="reviews-top-bar">
+    <div class="reviews-title-group">
+      <h2 class="reviews-main-heading">Customer Reviews</h2>
+      <div class="reviews-overview-row">
+        <div class="overview-stars" id="reviewsOverviewStars">
+          <i class="fa-solid fa-star"></i>
+          <i class="fa-solid fa-star"></i>
+          <i class="fa-solid fa-star"></i>
+          <i class="fa-solid fa-star"></i>
+          <i class="fa-solid fa-star"></i>
+        </div>
+        <span class="overview-score" id="reviewsAvgScore">{Number(initialRating) > 0 ? Number(initialRating).toFixed(1) : '5.0'}</span>
+        <span class="overview-count" id="reviewsTotalLabel">({initialCount} Reviews)</span>
+      </div>
+    </div>
+
+    <div class="reviews-toolbar-actions">
+      <button type="button" class="btn-filter-photos" id="btnFilterWithPhotos">
+        <i class="fa-regular fa-image"></i>
+        <span>With Photos</span>
+      </button>
+      <button type="button" class="btn-write-review" id="btnToggleReviewForm">
+        <i class="fa-solid fa-pen-to-square"></i>
+        <span>Write a Review</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 可折叠图文评价编写抽屉 -->
+  <div class="write-review-drawer" id="writeReviewDrawer" style="display: none;">
+    <form id="submitProductReviewForm" class="review-compose-form">
+      <div class="compose-header">
+        <h3>Share Your Experience with {productName}</h3>
+        <button type="button" class="btn-close-compose" id="btnCloseReviewForm" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="compose-field">
+        <label>Overall Rating *</label>
+        <div class="star-picker" id="reviewStarPicker">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button type="button" class="star-pick-btn active" data-star={star} aria-label={`${star} Stars`}>
+              <i class="fa-solid fa-star"></i>
+            </button>
+          ))}
+          <span class="star-pick-hint" id="starPickHint">5.0 — Love it!</span>
+        </div>
+        <input type="hidden" name="rating" id="reviewRatingInput" value="5" />
+      </div>
+
+      <div class="compose-grid-2">
+        <div class="compose-field">
+          <label for="revReviewerName">Your Name *</label>
+          <input type="text" id="revReviewerName" name="reviewer_name" placeholder="e.g. Sarah M." required />
+        </div>
+        <div class="compose-field">
+          <label for="revReviewerEmail">Email Address * <small>(Verified buyers publish instantly)</small></label>
+          <input type="email" id="revReviewerEmail" name="reviewer_email" placeholder="you@example.com" required />
+        </div>
+      </div>
+
+      <div class="compose-field">
+        <label for="revContent">Your Review *</label>
+        <textarea
+          id="revContent"
+          name="content"
+          rows="4"
+          placeholder="Share how it looks, wears in water, or pairs with your outfits..."
+          required
+        ></textarea>
+      </div>
+
+      <div class="compose-field">
+        <label>Add Photos <small>(Optional, up to 4 images)</small></label>
+        <div class="photo-upload-strip">
+          <label class="photo-upload-trigger" for="revImageFiles">
+            <i class="fa-solid fa-camera"></i>
+            <span>Add Photos</span>
+            <input type="file" id="revImageFiles" accept="image/jpeg,image/png,image/webp" multiple hidden />
+          </label>
+          <div class="photo-preview-list" id="reviewPhotoPreviews"></div>
+        </div>
+      </div>
+
+      <div class="compose-footer">
+        <span class="compose-status-msg" id="reviewSubmitMsg"></span>
+        <button type="submit" class="btn-submit-review" id="btnSubmitReview">Submit Review</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 3. 评论卡片网格 -->
+  <div class="reviews-cards-grid" id="reviewsCardsGrid">
+    <div class="reviews-loading-skeleton">Loading customer reviews...</div>
+  </div>
+
+  <!-- 4. 前端分批展开更多 -->
+  <div class="reviews-bottom-actions" id="reviewsLoadMoreWrap" style="display: none;">
+    <button type="button" class="btn-load-more-reviews" id="btnLoadMoreReviews">Show More Reviews</button>
+  </div>
+
+  <!-- 5. 晒图放大灯箱 -->
+  <div class="review-photo-lightbox" id="reviewPhotoLightbox" style="display: none;">
+    <button type="button" class="lightbox-close-btn" id="closeReviewLightbox">&times;</button>
+    <img id="reviewLightboxImage" src="" alt="Customer Review Photo" />
+  </div>
+</section>
+
+<style>
+  .customer-reviews-module {
+    border-top: 1px solid #ddd8ce;
+    padding-top: 48px;
+    margin-top: 24px;
+    width: 100%;
+  }
+
+  .reviews-top-bar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .reviews-main-heading {
+    font-family: 'Bodoni Moda', Georgia, serif;
+    font-size: 24px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #0e0f0f;
+    margin: 0 0 8px 0;
+  }
+
+  .reviews-overview-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .overview-stars {
+    color: #c9a66a;
+    font-size: 13px;
+    display: flex;
+    gap: 2px;
+  }
+
+  .overview-score {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0e0f0f;
+  }
+
+  .overview-count {
+    font-size: 13px;
+    color: #747878;
+  }
+
+  .reviews-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn-filter-photos,
+  .btn-write-review {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 18px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-filter-photos {
+    background: #ffffff;
+    border: 1px solid #d5cfc4;
+    color: #0e0f0f;
+  }
+
+  .btn-filter-photos.is-active {
+    background: #f7f4ee;
+    border-color: #a3824c;
+    color: #725b29;
+  }
+
+  .btn-write-review {
+    background: #0e0f0f;
+    border: 1px solid #0e0f0f;
+    color: #ffffff;
+  }
+
+  .btn-write-review:hover {
+    background: #2b2b2b;
+  }
+
+  .write-review-drawer {
+    background: #fbf9f5;
+    border: 1px solid #e2ddd3;
+    border-radius: 4px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+
+  .compose-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e8e2d7;
+  }
+
+  .compose-header h3 {
+    font-family: 'Bodoni Moda', Georgia, serif;
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+    color: #0e0f0f;
+  }
+
+  .btn-close-compose {
+    background: none;
+    border: none;
+    font-size: 24px;
+    line-height: 1;
+    color: #777;
+    cursor: pointer;
+  }
+
+  .compose-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .compose-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1c1c18;
+  }
+
+  .compose-field label small {
+    font-weight: 400;
+    color: #747878;
+  }
+
+  .compose-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .compose-field input,
+  .compose-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d9d3c7;
+    border-radius: 3px;
+    background: #ffffff;
+    font-size: 13.5px;
+    color: #0e0f0f;
+  }
+
+  .compose-field input:focus,
+  .compose-field textarea:focus {
+    outline: none;
+    border-color: #a3824c;
+  }
+
+  .star-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .star-pick-btn {
+    background: none;
+    border: none;
+    padding: 2px;
+    font-size: 20px;
+    color: #dcd6ca;
+    cursor: pointer;
+    transition: transform 0.15s ease, color 0.15s ease;
+  }
+
+  .star-pick-btn.active {
+    color: #c9a66a;
+  }
+
+  .star-pick-btn:hover {
+    transform: scale(1.15);
+  }
+
+  .star-pick-hint {
+    font-size: 12px;
+    color: #725b29;
+    margin-left: 8px;
+    font-weight: 600;
+  }
+
+  .photo-upload-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .photo-upload-trigger {
+    width: 76px;
+    height: 76px;
+    border: 1.5px dashed #c8bfa8;
+    border-radius: 4px;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #725b29;
+    cursor: pointer;
+  }
+
+  .photo-upload-trigger i {
+    font-size: 18px;
+  }
+
+  .photo-preview-list {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  :global(.preview-thumb-box) {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #ddd8ce;
+  }
+
+  :global(.preview-thumb-box img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :global(.preview-remove-btn) {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(14, 15, 15, 0.8);
+    color: #ffffff;
+    border: none;
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .compose-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .compose-status-msg {
+    font-size: 12.5px;
+    color: #b91c1c;
+  }
+
+  .compose-status-msg.is-success {
+    color: #15803d;
+  }
+
+  .compose-status-msg.is-pending {
+    color: #92400e;
+  }
+
+  .btn-submit-review {
+    height: 42px;
+    padding: 0 26px;
+    background: #0e0f0f;
+    color: #ffffff;
+    border: none;
+    border-radius: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .btn-submit-review:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .reviews-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  :global(.eb-review-card) {
+    background: #fbf9f5;
+    border: 1px solid #e2ddd3;
+    border-radius: 3px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :global(.eb-rev-head) {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  :global(.eb-rev-author-row) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  :global(.eb-rev-name) {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0e0f0f;
+  }
+
+  /* 4 档会员等级徽章：珍珠 / 银辉 / 金耀 / 钻耀 */
+  :global(.vip-tier-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  :global(.vip-tier-pill.tier-pearl) {
+    background: #ffffff;
+    border: 1px solid #dcd6ca;
+    color: #6b665e;
+  }
+
+  :global(.vip-tier-pill.tier-silver) {
+    background: linear-gradient(135deg, #f1f3f5 0%, #e2e6ea 100%);
+    border: 1px solid #c5ccd3;
+    color: #3d4650;
+  }
+
+  :global(.vip-tier-pill.tier-gold) {
+    background: linear-gradient(135deg, #fdf6e7 0%, #f5e4be 100%);
+    border: 1px solid #d1a85f;
+    color: #7c5819;
+  }
+
+  :global(.vip-tier-pill.tier-diamond) {
+    background: #1a1917;
+    border: 1px solid #d1a85f;
+    color: #f3d59b;
+  }
+
+  :global(.eb-rev-meta-sub) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10.5px;
+    color: #747878;
+    margin-top: 3px;
+  }
+
+  :global(.eb-verified-tag) {
+    color: #15803d;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  :global(.eb-rev-stars) {
+    color: #c9a66a;
+    font-size: 11px;
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  :global(.eb-rev-body) {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #333333;
+    margin: 0;
+    word-break: break-word;
+  }
+
+  :global(.eb-rev-photos) {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+
+  :global(.eb-rev-photo-btn) {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 1px solid #ddd8ce;
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: zoom-in;
+    background: #ffffff;
+  }
+
+  :global(.eb-rev-photo-btn img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :global(.eb-admin-reply-box) {
+    margin-top: 4px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border-left: 2.5px solid #c9a66a;
+    font-size: 12px;
+    color: #555;
+    line-height: 1.5;
+  }
+
+  :global(.eb-admin-reply-box strong) {
+    color: #0e0f0f;
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .reviews-loading-skeleton,
+  :global(.reviews-empty-msg) {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 36px 16px;
+    color: #747878;
+    font-size: 13.5px;
+    background: #fbf9f5;
+    border: 1px dashed #ddd8ce;
+  }
+
+  .reviews-bottom-actions {
+    text-align: center;
+    margin-top: 24px;
+  }
+
+  .btn-load-more-reviews {
+    background: transparent;
+    border: 1px solid #0e0f0f;
+    color: #0e0f0f;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    padding: 11px 28px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  .review-photo-lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(14, 15, 15, 0.88);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .review-photo-lightbox img {
+    max-width: 90vw;
+    max-height: 85vh;
+    border-radius: 4px;
+    object-fit: contain;
+  }
+
+  .lightbox-close-btn {
+    position: absolute;
+    top: 20px;
+    right: 24px;
+    background: rgba(255, 255, 255, 0.15);
+    border: none;
+    color: #ffffff;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 24px;
+    cursor: pointer;
+  }
+
+  @media (max-width: 768px) {
+    .reviews-cards-grid,
+    .compose-grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    const section = document.getElementById('customerReviewsSection');
+    if (!section) return;
+
+    const productId = section.getAttribute('data-product-id');
+    const gridEl = document.getElementById('reviewsCardsGrid');
+    const drawerEl = document.getElementById('writeReviewDrawer');
+    const toggleFormBtn = document.getElementById('btnToggleReviewForm');
+    const closeFormBtn = document.getElementById('btnCloseReviewForm');
+    const filterPhotosBtn = document.getElementById('btnFilterWithPhotos');
+    const loadMoreWrap = document.getElementById('reviewsLoadMoreWrap');
+    const loadMoreBtn = document.getElementById('btnLoadMoreReviews');
+
+    let allReviews = [];
+    let visibleLimit = 6;
+    let onlyWithPhotos = false;
+    let compressedFiles = [];
+
+    const tierIcons = {
+      diamond: 'fa-gem',
+      gold: 'fa-crown',
+      silver: 'fa-award',
+      pearl: 'fa-circle-dot',
+    };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDateLabel(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function renderStarsHtml(score) {
+      const n = Math.round(Number(score) || 5);
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        html += `<i class="${i <= n ? 'fa-solid' : 'fa-regular'} fa-star"></i>`;
+      }
+      return html;
+    }
+
+    // 浏览器端 Canvas 压缩图片（最长边 1200px，大幅降低 WordPress PHP-FPM 负载）
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith('image/')) {
+          resolve(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1200;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(file);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  resolve(file);
+                  return;
+                }
+                const cleanName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+                resolve(new File([blob], cleanName, { type: 'image/jpeg' }));
+              },
+              'image/jpeg',
+              0.82
+            );
+          };
+          img.onerror = () => resolve(file);
+          img.src = ev.target?.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderReviewsList() {
+      if (!gridEl) return;
+      const filtered = onlyWithPhotos
+        ? allReviews.filter((r) => Array.isArray(r.review_images) && r.review_images.length > 0)
+        : allReviews;
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = `<div class="reviews-empty-msg">${
+          onlyWithPhotos
+            ? 'No photo reviews yet. Be the first to share a photo!'
+            : 'No reviews yet. Be the first to share your thoughts on this piece!'
+        }</div>`;
+        if (loadMoreWrap) loadMoreWrap.style.display = 'none';
+        return;
+      }
+
+      const slice = filtered.slice(0, visibleLimit);
+      if (loadMoreWrap) {
+        loadMoreWrap.style.display = filtered.length > visibleLimit ? 'block' : 'none';
+      }
+
+      gridEl.innerHTML = slice
+        .map((r) => {
+          const tierKey = (r.vip_tier && r.vip_tier.key) || 'pearl';
+          const tierLabel = (r.vip_tier && r.vip_tier.label) || 'Pearl Member';
+          const iconClass = tierIcons[tierKey] || 'fa-circle-dot';
+          const dateStr = formatDateLabel(r.date_created);
+
+          const photosHtml =
+            Array.isArray(r.review_images) && r.review_images.length > 0
+              ? `<div class="eb-rev-photos">${r.review_images
+                  .map(
+                    (src) =>
+                      `<button type="button" class="eb-rev-photo-btn" data-full-img="${escapeHtml(src)}"><img src="${escapeHtml(src)}" alt="Review photo" loading="lazy" /></button>`
+                  )
+                  .join('')}</div>`
+              : '';
+
+          const replyHtml = r.admin_reply
+            ? `<div class="eb-admin-reply-box"><strong>E.B.belle Concierge</strong>${escapeHtml(r.admin_reply)}</div>`
+            : '';
+
+          return `
+            <article class="eb-review-card">
+              <div class="eb-rev-head">
+                <div>
+                  <div class="eb-rev-author-row">
+                    <span class="eb-rev-name">${escapeHtml(r.reviewer)}</span>
+                    <span class="vip-tier-pill tier-${escapeHtml(tierKey)}">
+                      <i class="fa-solid ${iconClass}"></i>
+                      <span>${escapeHtml(tierLabel)}</span>
+                    </span>
+                  </div>
+                  <div class="eb-rev-meta-sub">
+                    ${r.verified ? '<span class="eb-verified-tag"><i class="fa-solid fa-circle-check"></i> Verified Buyer</span>' : ''}
+                    ${r.variant_label ? `<span>• ${escapeHtml(r.variant_label)}</span>` : ''}
+                    ${dateStr ? `<span>• ${dateStr}</span>` : ''}
+                  </div>
+                </div>
+                <div class="eb-rev-stars">${renderStarsHtml(r.rating)}</div>
+              </div>
+              <p class="eb-rev-body">${escapeHtml(r.review)}</p>
+              ${photosHtml}
+              ${replyHtml}
+            </article>
+          `;
+        })
+        .join('');
+
+      gridEl.querySelectorAll('.eb-rev-photo-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const src = btn.getAttribute('data-full-img');
+          const lb = document.getElementById('reviewPhotoLightbox');
+          const lbImg = document.getElementById('reviewLightboxImage');
+          if (src && lb && lbImg) {
+            lbImg.src = src;
+            lb.style.display = 'flex';
+          }
+        });
+      });
+    }
+
+    async function loadReviews() {
+      try {
+        const res = await fetch(`/api/reviews/${productId}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+
+        allReviews = data.reviews || [];
+
+        const avgEl = document.getElementById('reviewsAvgScore');
+        const totalEl = document.getElementById('reviewsTotalLabel');
+        const headerScore = document.querySelector('.rating-row .rating-score');
+        const headerCount = document.querySelector('.rating-row .rating-count');
+
+        if (data.totalCount > 0) {
+          if (avgEl) avgEl.textContent = data.averageRating;
+          if (totalEl) totalEl.textContent = `(${data.totalCount} Reviews)`;
+          if (headerScore) headerScore.textContent = data.averageRating;
+          if (headerCount) headerCount.textContent = `(${data.totalCount} reviews)`;
+        }
+
+        renderReviewsList();
+      } catch (err) {
+        if (gridEl) {
+          gridEl.innerHTML = '<div class="reviews-empty-msg">No reviews yet. Be the first to review this piece!</div>';
+        }
+      }
+    }
+
+    function prefillLoggedUser() {
+      try {
+        const raw = localStorage.getItem('user');
+        if (!raw) return;
+        const u = JSON.parse(raw);
+        const nameInput = document.getElementById('revReviewerName');
+        const emailInput = document.getElementById('revReviewerEmail');
+        if (nameInput && !nameInput.value && (u.displayName || u.firstName)) {
+          nameInput.value = u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim();
+        }
+        if (emailInput && !emailInput.value && u.email) {
+          emailInput.value = u.email;
+        }
+      } catch {}
+    }
+
+    toggleFormBtn?.addEventListener('click', () => {
+      if (!drawerEl) return;
+      const isHidden = drawerEl.style.display === 'none';
+      drawerEl.style.display = isHidden ? 'block' : 'none';
+      if (isHidden) prefillLoggedUser();
+    });
+
+    closeFormBtn?.addEventListener('click', () => {
+      if (drawerEl) drawerEl.style.display = 'none';
+    });
+
+    filterPhotosBtn?.addEventListener('click', () => {
+      onlyWithPhotos = !onlyWithPhotos;
+      filterPhotosBtn.classList.toggle('is-active', onlyWithPhotos);
+      renderReviewsList();
+    });
+
+    loadMoreBtn?.addEventListener('click', () => {
+      visibleLimit += 6;
+      renderReviewsList();
+    });
+
+    const hints = {
+      1: '1.0 — Not satisfied',
+      2: '2.0 — Below expectations',
+      3: '3.0 — Good',
+      4: '4.0 — Very nice',
+      5: '5.0 — Love it!',
+    };
+    document.querySelectorAll('#reviewStarPicker .star-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = parseInt(btn.getAttribute('data-star') || '5', 10);
+        const input = document.getElementById('reviewRatingInput');
+        const hintEl = document.getElementById('starPickHint');
+        if (input) input.value = String(val);
+        if (hintEl) hintEl.textContent = hints[val] || '';
+        document.querySelectorAll('#reviewStarPicker .star-pick-btn').forEach((b) => {
+          const s = parseInt(b.getAttribute('data-star') || '0', 10);
+          b.classList.toggle('active', s <= val);
+        });
+      });
+    });
+
+    const fileInput = document.getElementById('revImageFiles');
+    const previewContainer = document.getElementById('reviewPhotoPreviews');
+
+    function syncPreviews() {
+      if (!previewContainer) return;
+      previewContainer.innerHTML = '';
+      compressedFiles.forEach((file, idx) => {
+        const url = URL.createObjectURL(file);
+        const box = document.createElement('div');
+        box.className = 'preview-thumb-box';
+        box.innerHTML = `<img src="${url}" alt="Preview" /><button type="button" class="preview-remove-btn">&times;</button>`;
+        box.querySelector('button').addEventListener('click', () => {
+          compressedFiles.splice(idx, 1);
+          syncPreviews();
+        });
+        previewContainer.appendChild(box);
+      });
+    }
+
+    fileInput?.addEventListener('change', async () => {
+      const files = Array.from(fileInput.files || []);
+      for (const f of files) {
+        if (compressedFiles.length >= 4) break;
+        const smallFile = await compressImageFile(f);
+        compressedFiles.push(smallFile);
+      }
+      fileInput.value = '';
+      syncPreviews();
+    });
+
+    const formEl = document.getElementById('submitProductReviewForm');
+    formEl?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('btnSubmitReview');
+      const msgEl = document.getElementById('reviewSubmitMsg');
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+      }
+      if (msgEl) {
+        msgEl.textContent = '';
+        msgEl.className = 'compose-status-msg';
+      }
+
+      try {
+        const fd = new FormData(formEl);
+        const selectedLabels = Array.from(document.querySelectorAll('.variant-label .selected-value'))
+          .map((el) => (el.textContent || '').trim())
+          .filter((v) => v && v !== 'Select');
+        if (selectedLabels.length > 0) {
+          fd.append('variant_label', selectedLabels.join(' / '));
+        }
+
+        compressedFiles.forEach((file) => {
+          fd.append('images', file, file.name);
+        });
+
+        const res = await fetch(`/api/reviews/${productId}`, {
+          method: 'POST',
+          body: fd,
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || 'Failed to submit review');
+        }
+
+        if (data.approved) {
+          if (msgEl) {
+            msgEl.textContent = data.message || 'Thank you! Your verified review is now live.';
+            msgEl.classList.add('is-success');
+          }
+          if (data.review) {
+            allReviews.unshift(data.review);
+            renderReviewsList();
+          }
+        } else {
+          // 方案 C：未下单游客进入审核状态提示
+          if (msgEl) {
+            msgEl.textContent = data.message || 'Thank you! Your review is awaiting moderation.';
+            msgEl.classList.add('is-pending');
+          }
+        }
+
+        formEl.reset();
+        compressedFiles = [];
+        syncPreviews();
+
+        setTimeout(() => {
+          if (drawerEl) drawerEl.style.display = 'none';
+          if (msgEl) msgEl.textContent = '';
+        }, 2200);
+      } catch (err) {
+        if (msgEl) msgEl.textContent = err.message || 'Submission failed. Please try again.';
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Review';
+        }
+      }
+    });
+
+    document.getElementById('closeReviewLightbox')?.addEventListener('click', () => {
+      const lb = document.getElementById('reviewPhotoLightbox');
+      if (lb) lb.style.display = 'none';
+    });
+
+    document.getElementById('reviewPhotoLightbox')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'reviewPhotoLightbox') {
+        e.target.style.display = 'none';
+      }
+    });
+
+    loadReviews();
+  })();
+</script>

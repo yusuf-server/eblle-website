@@ -7,6 +7,7 @@ import { getProductBySlug, getProductVariations, getRelatedProducts } from '../.
 import { SUPPORTED_LOCALES, type SupportedLocale } from '../../../lib/i18n/utils';
 import { getOptimizedProductDetail } from '../../../lib/productDetailAggregator';
 import { t } from '../../../lib/i18n/translations';
+import ProductReviews from '../../../components/ProductReviews.astro';
 
 export const prerender = false;
 
@@ -666,69 +667,13 @@ const initialParentStockMeta = {
       )}
 
       <!-- Customer Reviews Section -->
-      <section class="customer-reviews">
-        <div class="reviews-header">
-          <h2 class="section-title">Customer Reviews</h2>
-          <div class="rating-summary">
-            <div class="stars">
-              <i class="fa-solid fa-star"></i>
-              <i class="fa-solid fa-star"></i>
-              <i class="fa-solid fa-star"></i>
-              <i class="fa-solid fa-star"></i>
-              <i class="fa-solid fa-star-half-stroke"></i>
-            </div>
-            <span class="rating-text">4.8 (124 Reviews)</span>
-          </div>
-        </div>
-
-        <div class="reviews-grid">
-          <div class="review-card">
-            <div class="review-header">
-              <div class="reviewer-info">
-                <span class="reviewer-name">Sarah M.</span>
-                <span class="verified-badge">
-                  <i class="fa-solid fa-circle-check"></i>
-                  Verified Buyer
-                </span>
-              </div>
-              <div class="review-stars">
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-              </div>
-            </div>
-            <h4 class="review-title">Perfect everyday piece</h4>
-            <p class="review-text">I've worn this necklace every day since I got it. It hasn't tarnished at all in the shower, and it looks so elegant layered with my other gold chains. Highly recommend!</p>
-          </div>
-
-          <div class="review-card">
-            <div class="review-header">
-              <div class="reviewer-info">
-                <span class="reviewer-name">Emily R.</span>
-                <span class="verified-badge">
-                  <i class="fa-solid fa-circle-check"></i>
-                  Verified Buyer
-                </span>
-              </div>
-              <div class="review-stars">
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-solid fa-star"></i>
-                <i class="fa-regular fa-star"></i>
-              </div>
-            </div>
-            <h4 class="review-title">Beautiful but delicate</h4>
-            <p class="review-text">The pearl is lovely and has a nice luster. The chain is very thin, which gives it that dainty look, but you have to be a bit careful not to snag it. Overall, a great purchase for the price.</p>
-          </div>
-        </div>
-
-        <div class="reviews-footer">
-          <button type="button" class="btn-read-all">Read All Reviews</button>
-        </div>
-      </section>
+      <!-- Customer Reviews Section -->
+      <ProductReviews
+        productId={product.id}
+        productName={product.name}
+        initialRating={product.average_rating || '5.0'}
+        initialCount={product.rating_count || 0}
+      />
     </div>
 
     <!-- 移动端底部悬浮购买栏 -->
