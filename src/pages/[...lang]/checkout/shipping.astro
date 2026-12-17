@@ -1316,6 +1316,46 @@ const currentLocale: SupportedLocale = lang && SUPPORTED_LOCALES.includes(lang a
 </style>
 
 <script is:inline>
+const urlParams = new URLSearchParams(window.location.search);
+  const activePayToken = urlParams.get('pay_token') || '';
+  let customPaylinkData = null;
+
+  async function initCustomPaylinkMode() {
+    if (!activePayToken) return false;
+    try {
+      const apiBase = 'https://api.ebbellejewelry.com';
+      const res = await fetch(`${apiBase}/wp-json/custom/v1/paylink?token=${encodeURIComponent(activePayToken)}&_t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || 'Invalid or expired payment link.');
+        return false;
+      }
+      customPaylinkData = data;
+      sessionStorage.setItem('eb_active_pay_token', data.token);
+      sessionStorage.setItem('eb_custom_paylink_data', JSON.stringify(data));
+
+      document.querySelectorAll('.summary-items, .discount-code-section, .coupon-feedback-msg, .checkout-privilege-box, .mobile-exposed-rewards, .subtotal-line, .shipping-line, .remote-fee-line, .discount-line, .shipping-notice-box').forEach(el => {
+        el.style.display = 'none';
+      });
+      const shippingMethodSection = document.getElementById('shippingOption')?.closest('.form-section');
+      if (shippingMethodSection) shippingMethodSection.style.display = 'none';
+
+      const amountVal = parseFloat(data.amount) || 0;
+      const currency = data.currency || 'USD';
+      document.querySelectorAll('.desktop-order-summary h2, .mobile-order-summary h2').forEach(h => {
+        h.textContent = data.title || 'Custom Payment';
+      });
+      document.querySelectorAll('.total-amount').forEach(el => {
+        el.innerHTML = `<span class="currency">${currency}</span> $${amountVal.toFixed(2)}`;
+      });
+      const mobileTotal = document.querySelector('.mobile-order-summary .summary-total');
+      if (mobileTotal) mobileTotal.textContent = `$${amountVal.toFixed(2)}`;
+      return true;
+    } catch (e) {
+      alert('Failed to load payment link details. Please refresh.');
+      return false;
+    }
+  }
   // ============================================================
   // 全局试算与特权状态机
   // ============================================================
@@ -2453,7 +2493,8 @@ const currentLocale: SupportedLocale = lang && SUPPORTED_LOCALES.includes(lang a
     } catch (e) {}
   }
 
-  function initializeCart() {
+  async function initializeCart() {
+    if (activePayToken) { restoreSavedShippingForm(); loadWcStatesData(); await initCustomPaylinkMode(); return; }
     restoreSavedShippingForm();
     loadWcStatesData();
     const savedCoupon = sessionStorage.getItem('ebbelle_cart_manual_coupon');
@@ -2558,7 +2599,9 @@ const currentLocale: SupportedLocale = lang && SUPPORTED_LOCALES.includes(lang a
     sessionStorage.removeItem('pendingOrderId');
     sessionStorage.removeItem('pendingOrderKey');
     sessionStorage.removeItem('pendingOrderSnapshot');
-    window.location.href = '/checkout/payment';
+    window.location.href = activePayToken
+      ? `/checkout/payment?pay_token=${encodeURIComponent(activePayToken)}`
+      : '/checkout/payment';
   });
 
   document.querySelectorAll('.shipping-option').forEach(opt => {

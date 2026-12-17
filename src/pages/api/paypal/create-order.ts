@@ -1,5 +1,5 @@
 /**
- * 创建或复用 Pending WooCommerce 订单并生成 PayPal 订单
+ * 创建或复用 Pending WooCommerce 订单并生成 PayPal 订单（已接入 Custom Pay Link 服务端实时核价与零积分/零优惠隔离）
  */
 import type { APIRoute } from 'astro';
 import { getEnv, validateEnv } from '../../../lib/env';
@@ -19,6 +19,7 @@ interface RequestBody {
   existingOrderId?: number;
   existingOrderKey?: string;
   visitorId?: string;
+  payToken?: string;
   currency?: string;
   billing: {
     first_name: string;
@@ -65,7 +66,7 @@ function normalizeCountryCode(country: string): string {
 
   const countryMap: Record<string, string> = {
     'ALBANIA': 'AL', 'ALGERIA': 'DZ', 'AMERICAN SAMOA': 'AS', 'ANDORRA': 'AD', 'ANGOLA': 'AO',
-    'ARGENTINA': 'AR', 'Armenia': 'AM', 'AUSTRALIA': 'AU', 'AUSTRIA': 'AT', 'BAHRAIN': 'BH',
+    'ARGENTINA': 'AR', 'ARMENIA': 'AM', 'AUSTRALIA': 'AU', 'AUSTRIA': 'AT', 'BAHRAIN': 'BH',
     'BANGLADESH': 'BD', 'BARBADOS': 'BB', 'BELARUS': 'BY', 'BELGIUM': 'BE', 'BENIN': 'BJ',
     'BOLIVIA': 'BO', 'BRAZIL': 'BR', 'BRUNEI': 'BN', 'BULGARIA': 'BG', 'CANADA': 'CA',
     'CAPE VERDE': 'CV', 'CHAD': 'TD', 'CHILE': 'CL', 'CHINA': 'CN',
@@ -127,6 +128,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       existingOrderId = 0,
       existingOrderKey = '',
       visitorId = '',
+      payToken = '',
       billing,
       shipping,
       shippingMethod = 'standard',
@@ -140,7 +142,23 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       currency = 'USD'
     } = body;
 
-    // 提取买家真实地理与归因信息（在客户端直连请求时提取，避免后续回调拿到网关机房 IP）
+    // 1. 服务端实时校验 Custom Pay Link（防篡改 + 后台改价立刻生效）
+    let verifiedPaylink: { token: string; title: string; amount: string; currency: string } | null = null;
+    if (payToken) {
+      const plRes = await fetch(
+        `${env.WC_STORE_URL}/wp-json/custom/v1/paylink?token=${encodeURIComponent(payToken)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      );
+      const plData = await plRes.json();
+      if (!plRes.ok || !plData.success) {
+        return new Response(
+          JSON.stringify({ error: plData.message || 'Invalid or expired payment link' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      verifiedPaylink = plData;
+    }
+
     const cf = (request as any).cf || {};
     const analyticsGeoMeta = JSON.stringify({
       visitorId: visitorId || null,
@@ -152,9 +170,8 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
     const wcAuth = btoa(`${env.WC_CONSUMER_KEY}:${env.WC_CONSUMER_SECRET}`);
 
-    // 1. 检查是否传入了可复用的 Pending 订单（防止取消弹窗或点击 Complete Payment 时重复建单）
     let wcOrder: any = null;
-    if (Number(existingOrderId) > 0) {
+    if (Number(existingOrderId) > 0 && !verifiedPaylink) {
       try {
         const checkRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${Number(existingOrderId)}`, {
           headers: { 'Authorization': `Basic ${wcAuth}` },
@@ -164,7 +181,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
           const keyMatches = !existingOrderKey || candidate.order_key === existingOrderKey;
           if (candidate.status === 'pending' && keyMatches) {
             wcOrder = candidate;
-            // 复用订单时也同步更新最新 visitorId 与地理快照
             await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
               method: 'PUT',
               headers: {
@@ -185,30 +201,18 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       }
     }
 
-    // 2. 若无有效 Pending 订单可复用，则校验购物车并创建新 WooCommerce 订单
     if (!wcOrder) {
       if (!billing?.email || !billing?.first_name || !billing?.last_name) {
         return new Response(JSON.stringify({ error: 'Missing required billing information' }), { status: 400 });
       }
-      if (!line_items || line_items.length === 0) {
+      if (!verifiedPaylink && (!line_items || line_items.length === 0)) {
         return new Response(JSON.stringify({ error: 'Cart is empty' }), { status: 400 });
       }
 
       const billingIsoCountry = normalizeCountryCode(billing.country);
       const shippingIsoCountry = normalizeCountryCode(shipping.country || billing.country);
-
       const normalizedBilling = { ...billing, country: billingIsoCountry };
       const normalizedShipping = { ...shipping, country: shippingIsoCountry };
-
-      const parsedShipping = parseFloat(shippingCost);
-      const safeShippingCost = isNaN(parsedShipping) ? 0 : parsedShipping;
-      const shippingLines = [
-        {
-          method_id: shippingMethod === 'express' ? 'flat_rate' : 'standard_shipping',
-          method_title: shippingMethod === 'express' ? 'Express Shipping' : 'Standard Delivery',
-          total: safeShippingCost.toFixed(2)
-        }
-      ];
 
       let customerId: number | null = null;
       const userId = cookies.get('user_id')?.value;
@@ -235,63 +239,100 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       if (visitorId) {
         metaData.push({ key: '_eb_visitor_id', value: String(visitorId) });
       }
-      if (Number(pointsSpent) > 0) {
-        metaData.push({ key: '_eb_points_spent', value: String(pointsSpent) });
-      }
-      if (Number(pointsEarned) > 0) {
-        metaData.push({ key: '_eb_points_earned', value: String(pointsEarned) });
-      }
-      if (Array.isArray(appliedOffers) && appliedOffers.length > 0) {
-        metaData.push({ key: '_eb_applied_offers', value: appliedOffers.join(' | ') });
-      }
 
-      const firstValidItem = line_items.find(
-        (it) => !it.isXmasMysteryGift && Number(it.product_id) > 0
-      );
-      const fallbackGiftProductId = firstValidItem ? Number(firstValidItem.product_id) : 57994;
+      let orderPayload: any;
 
-      const orderPayload: any = {
-        status: 'pending',
-        currency: currency.toUpperCase(),
-        payment_method: 'paypal',
-        payment_method_title: 'PayPal',
-        set_paid: false,
-        billing: normalizedBilling,
-        shipping: normalizedShipping,
-        line_items: line_items.map(item => {
-          const qty = Number(item.quantity) || 1;
-          const unitPrice = Number(item.price);
+      if (verifiedPaylink) {
+        metaData.push({ key: '_eb_is_custom_paylink', value: 'yes' });
+        metaData.push({ key: '_eb_paylink_token', value: verifiedPaylink.token });
 
-          if (item.isXmasMysteryGift || Number(item.product_id) === 0) {
-            return {
-              product_id: fallbackGiftProductId,
-              name: item.name || 'Christmas Mystery Gift',
-              quantity: qty,
-              subtotal: '0.00',
+        orderPayload = {
+          status: 'pending',
+          currency: (verifiedPaylink.currency || currency).toUpperCase(),
+          payment_method: 'paypal',
+          payment_method_title: 'PayPal',
+          set_paid: false,
+          billing: normalizedBilling,
+          shipping: normalizedShipping,
+          line_items: [],
+          fee_lines: [
+            {
+              name: verifiedPaylink.title || 'Custom Payment',
+              total: Number(verifiedPaylink.amount).toFixed(2),
+              tax_status: 'none',
+            }
+          ],
+          shipping_lines: [
+            {
+              method_id: 'custom_paylink',
+              method_title: 'Custom Order',
               total: '0.00',
-              meta_data: [
-                { key: '_eb_xmas_mystery_gift', value: 'yes' },
-                { key: '_eb_gift_title', value: item.name || 'Christmas Mystery Gift' }
-              ]
-            };
+            }
+          ],
+          coupon_lines: [],
+          meta_data: metaData,
+        };
+      } else {
+        const parsedShipping = parseFloat(shippingCost);
+        const safeShippingCost = isNaN(parsedShipping) ? 0 : parsedShipping;
+        const shippingLines = [
+          {
+            method_id: shippingMethod === 'express' ? 'flat_rate' : 'standard_shipping',
+            method_title: shippingMethod === 'express' ? 'Express Shipping' : 'Standard Delivery',
+            total: safeShippingCost.toFixed(2)
           }
+        ];
 
-          const lineItem: any = {
-            product_id: Number(item.product_id),
-            variation_id: item.variation_id ? Number(item.variation_id) : undefined,
-            quantity: qty,
-          };
-          if (!isNaN(unitPrice) && unitPrice >= 0) {
-            const lineSum = (unitPrice * qty).toFixed(2);
-            lineItem.subtotal = lineSum;
-            lineItem.total = lineSum;
-          }
-          return lineItem;
-        }),
-        shipping_lines: shippingLines,
-        coupon_lines: Array.isArray(coupon_lines) ? coupon_lines : [],
-        meta_data: metaData
-      };
+        if (Number(pointsSpent) > 0) metaData.push({ key: '_eb_points_spent', value: String(pointsSpent) });
+        if (Number(pointsEarned) > 0) metaData.push({ key: '_eb_points_earned', value: String(pointsEarned) });
+        if (Array.isArray(appliedOffers) && appliedOffers.length > 0) metaData.push({ key: '_eb_applied_offers', value: appliedOffers.join(' | ') });
+
+        const firstValidItem = line_items.find((it) => !it.isXmasMysteryGift && Number(it.product_id) > 0);
+        const fallbackGiftProductId = firstValidItem ? Number(firstValidItem.product_id) : 57994;
+
+        orderPayload = {
+          status: 'pending',
+          currency: currency.toUpperCase(),
+          payment_method: 'paypal',
+          payment_method_title: 'PayPal',
+          set_paid: false,
+          billing: normalizedBilling,
+          shipping: normalizedShipping,
+          line_items: line_items.map(item => {
+            const qty = Number(item.quantity) || 1;
+            const unitPrice = Number(item.price);
+
+            if (item.isXmasMysteryGift || Number(item.product_id) === 0) {
+              return {
+                product_id: fallbackGiftProductId,
+                name: item.name || 'Christmas Mystery Gift',
+                quantity: qty,
+                subtotal: '0.00',
+                total: '0.00',
+                meta_data: [
+                  { key: '_eb_xmas_mystery_gift', value: 'yes' },
+                  { key: '_eb_gift_title', value: item.name || 'Christmas Mystery Gift' }
+                ]
+              };
+            }
+
+            const lineItem: any = {
+              product_id: Number(item.product_id),
+              variation_id: item.variation_id ? Number(item.variation_id) : undefined,
+              quantity: qty,
+            };
+            if (!isNaN(unitPrice) && unitPrice >= 0) {
+              const lineSum = (unitPrice * qty).toFixed(2);
+              lineItem.subtotal = lineSum;
+              lineItem.total = lineSum;
+            }
+            return lineItem;
+          }),
+          shipping_lines: shippingLines,
+          coupon_lines: Array.isArray(coupon_lines) ? coupon_lines : [],
+          meta_data: metaData
+        };
+      }
 
       if (customerId) orderPayload.customer_id = customerId;
 
@@ -315,31 +356,32 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
       wcOrder = await wcOrderRes.json();
 
-      // 补齐非优惠券特权折扣
-      const wcCouponDiscount = parseFloat(wcOrder.discount_total || '0') || 0;
-      const numericDiscountTotal = Number(discountTotal) || 0;
-      const remainingPrivilegeDiscount = Math.max(0, parseFloat((numericDiscountTotal - wcCouponDiscount).toFixed(2)));
+      if (!verifiedPaylink) {
+        const wcCouponDiscount = parseFloat(wcOrder.discount_total || '0') || 0;
+        const numericDiscountTotal = Number(discountTotal) || 0;
+        const remainingPrivilegeDiscount = Math.max(0, parseFloat((numericDiscountTotal - wcCouponDiscount).toFixed(2)));
 
-      if (remainingPrivilegeDiscount > 0) {
-        const feeTitle = (Array.isArray(appliedOffers) ? appliedOffers.filter(o => !o.startsWith('Coupon Code:')).join(' + ') : '') || 'VIP & Rewards Discount';
-        const updateFeeRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Basic ${wcAuth}`,
-          },
-          body: JSON.stringify({
-            fee_lines: [
-              {
-                name: feeTitle,
-                total: (-remainingPrivilegeDiscount).toFixed(2),
-                tax_status: 'none'
-              }
-            ]
-          }),
-        });
-        if (updateFeeRes.ok) {
-          wcOrder = await updateFeeRes.json();
+        if (remainingPrivilegeDiscount > 0) {
+          const feeTitle = (Array.isArray(appliedOffers) ? appliedOffers.filter(o => !o.startsWith('Coupon Code:')).join(' + ') : '') || 'VIP & Rewards Discount';
+          const updateFeeRes = await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Basic ${wcAuth}`,
+            },
+            body: JSON.stringify({
+              fee_lines: [
+                {
+                  name: feeTitle,
+                  total: (-remainingPrivilegeDiscount).toFixed(2),
+                  tax_status: 'none'
+                }
+              ]
+            }),
+          });
+          if (updateFeeRes.ok) {
+            wcOrder = await updateFeeRes.json();
+          }
         }
       }
     }
@@ -349,7 +391,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     const orderShipping = wcOrder.shipping || {};
     const finalShippingIso = normalizeCountryCode(orderShipping.country || billing?.country || 'US');
 
-    // 3. 获取 PayPal Access Token
     const authRes = await fetch(`${PAYPAL_API_URL}/v1/oauth2/token`, {
       method: 'POST',
       headers: {
@@ -362,7 +403,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     if (!authRes.ok) throw new Error('PayPal authorization failed');
     const authData = await authRes.json();
 
-    // 4. 创建新的 PayPal 收款单并绑定原 WooCommerce 订单号
     const paypalOrderRes = await fetch(`${PAYPAL_API_URL}/v2/checkout/orders`, {
       method: 'POST',
       headers: {
@@ -374,7 +414,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         purchase_units: [
           {
             reference_id: wcOrder.id.toString(),
-            description: `Order #${wcOrder.id} - E.B.Belle Jewelry`,
+            description: verifiedPaylink ? verifiedPaylink.title : `Order #${wcOrder.id} - E.B.Belle Jewelry`,
             custom_id: wcOrder.id.toString(),
             amount: {
               currency_code: orderCurrency,
@@ -411,7 +451,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
     const paypalOrder = await paypalOrderRes.json();
 
-    // 5. 更新最新 PayPal Order ID 回原 WooCommerce 订单
     await fetch(`${env.WC_STORE_URL}/wp-json/wc/v3/orders/${wcOrder.id}`, {
       method: 'PUT',
       headers: {

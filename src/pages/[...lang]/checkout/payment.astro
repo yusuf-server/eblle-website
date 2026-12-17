@@ -1066,6 +1066,12 @@ const CURRENT_CURRENCY = 'USD';
   }
 
   function calculateCartTotals(cart) {
+    const payToken = new URLSearchParams(window.location.search).get('pay_token') || '';
+if (payToken) {
+  const rawPay = JSON.parse(sessionStorage.getItem('eb_custom_paylink_data') || '{}');
+  const lockedAmt = Math.max(0.01, parseFloat(rawPay.amount || '0') || 0).toFixed(2);
+  return { isCustomPaylink: true, payToken, payTitle: rawPay.title || 'Custom Payment', subtotal: lockedAmt, discount: '0.00', positiveFee: '0.00', shipping: '0.00', total: lockedAmt, currency: rawPay.currency || CURRENT_CURRENCY, itemCount: 1, calcData: null };
+}
     const pendingSnap = getPendingOrderSnapshot();
     if (pendingSnap) {
       const snapItems = Array.isArray(pendingSnap.items) && pendingSnap.items.length > 0 ? pendingSnap.items : cart;
@@ -1147,6 +1153,18 @@ const CURRENT_CURRENCY = 'USD';
     const renderBox = (containerId) => {
       const el = document.getElementById(containerId);
       if (!el) return;
+      if (totals.isCustomPaylink) {
+        el.innerHTML = `
+          <div class="item">
+            <div class="item-details">
+              <h3>${escapeHtml(totals.payTitle || 'Custom Payment')}</h3>
+              <p>Custom Order Invoice</p>
+            </div>
+            <span class="item-price">${formatPrice(parseFloat(totals.total))}</span>
+          </div>
+        `;
+        return;
+      }
       if (displayItems.length === 0) {
         el.innerHTML = '<p style="text-align:center;padding:16px;color:#888;">Cart is empty</p>';
         return;
@@ -1182,7 +1200,9 @@ const CURRENT_CURRENCY = 'USD';
     renderBox('desktopCartItems');
 
     const banners = document.querySelectorAll('.applied-privileges-banner');
-    if (totals.isLockedPendingOrder) {
+    if (totals.isCustomPaylink) {
+      banners.forEach(b => { b.style.display = 'none'; });
+    } else if (totals.isLockedPendingOrder) {
       banners.forEach(b => {
         b.style.display = 'block';
         b.innerHTML = `
@@ -1396,7 +1416,7 @@ const CURRENT_CURRENCY = 'USD';
         window.location.href = '/checkout/shipping';
         throw new Error('Missing shipping info');
       }
-      if (!latestCart || latestCart.length === 0) {
+      if (!totals.isCustomPaylink && (!latestCart || latestCart.length === 0)) {
         alert('Your cart is empty. Please add products first.');
         window.location.href = '/shop';
         throw new Error('Cart is empty');
@@ -1412,6 +1432,7 @@ const CURRENT_CURRENCY = 'USD';
       : null;
 
     return {
+      payToken: totals.isCustomPaylink ? totals.payToken : undefined,
       existingOrderId: existingOrderId > 0 ? existingOrderId : undefined,
       existingOrderKey: existingOrderKey || undefined,
       visitorId: visitorId || undefined,
@@ -1778,12 +1799,15 @@ const CURRENT_CURRENCY = 'USD';
             await fetch('/api/airwallex/confirm-order', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: AbortSignal.timeout(8000),
               body: JSON.stringify({
                 intentId,
                 orderId: parseInt(orderId || '0', 10)
               })
             });
-          } catch (e) {}
+          } catch (e) {
+            console.warn('confirm-order timeout or skipped, relying on webhook:', e);
+          }
 
           localStorage.removeItem('ebbelle_cart');
           sessionStorage.removeItem('ebbelle_checkout_calculation');
