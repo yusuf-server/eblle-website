@@ -146,8 +146,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     let verifiedPaylink: { token: string; title: string; amount: string; currency: string } | null = null;
     if (payToken) {
       const plRes = await fetch(
-        `${env.WC_STORE_URL}/wp-json/custom/v1/paylink?token=${encodeURIComponent(payToken)}&_t=${Date.now()}`,
-        { cache: 'no-store' }
+        `${env.WC_STORE_URL}/wp-json/custom/v1/paylink?token=${encodeURIComponent(payToken)}&_t=${Date.now()}`
       );
       const plData = await plRes.json();
       if (!plRes.ok || !plData.success) {

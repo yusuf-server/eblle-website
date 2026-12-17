@@ -99,7 +99,6 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
   const wcBase = (env.WC_STORE_URL || 'https://api.ebbellejewelry.com').replace(/\/$/, '');
   const paylinkUrl = `${wcBase}/wp-json/custom/v1/paylink?token=${encodeURIComponent(payToken)}&_t=${Date.now()}`;
   const plRes = await fetch(paylinkUrl, {
-    cache: 'no-store',
     headers: { Accept: 'application/json' },
   });
   const rawPlText = await plRes.text();
