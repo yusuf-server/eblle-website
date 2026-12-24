@@ -12,6 +12,17 @@ for (const locale of SUPPORTED_LOCALES) {
     break;
   }
 }
+
+// 来自 https://github.com/datatrans/payment-logos 的官方支付图标
+const paymentLogosBase = 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets';
+const paymentMethods = [
+  { name: 'Visa', src: `${paymentLogosBase}/cards/visa.svg` },
+  { name: 'Mastercard', src: `${paymentLogosBase}/cards/mastercard.svg` },
+  { name: 'American Express', src: `${paymentLogosBase}/cards/american-express.svg` },
+  { name: 'PayPal', src: `${paymentLogosBase}/apm/paypal.svg` },
+  { name: 'Apple Pay', src: `${paymentLogosBase}/wallets/apple-pay.svg` },
+  { name: 'Google Pay', src: `${paymentLogosBase}/wallets/google-pay.svg` }
+];
 ---
 
 <!-- Footer 主组件 -->
@@ -85,51 +96,19 @@ for (const locale of SUPPORTED_LOCALES) {
 
     <!-- 底部：支付方式、地址与版权信息 -->
     <div class="footer-bottom-row">
-      <div class="payment-icons-group">
-        <!-- Visa -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="Visa">
-          <rect width="38" height="24" rx="3" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.8"/>
-          <path d="M15.8 15.6l1.7-8.8h2.3l-1.7 8.8h-2.3zm8.9-8.6c-.5-.2-1.2-.4-2.1-.4-2.3 0-4 1.2-4 2.9 0 1.3 1.2 2 2.1 2.4.9.4 1.2.7 1.2 1.1 0 .6-.7.9-1.4.9-.9 0-1.5-.2-2.3-.6l-.3-.2-.3 1.8c.5.2 1.5.4 2.5.4 2.4 0 4-1.2 4-3 0-1-.6-1.8-2-2.4-.8-.4-1.3-.7-1.3-1.1 0-.4.4-.8 1.3-.8.7 0 1.3.1 1.7.3l.2.1.4-1.9zm5.9 5.6l1-2.6.5 2.6h-1.5zm2.2-5.8h-1.8c-.6 0-1 .2-1.3.8l-3.6 8.6h2.4l.5-1.3h3l.3 1.3h2.1l-1.6-9.4zm-19.4 0l-2.2 6-.2-1.2c-.4-1.4-1.6-2.9-3-3.6l2 7.6h2.4l3.6-8.8H13.4z" fill="#1434CB"/>
-          <path d="M8.7 6.8H5.1l-.1.3c2.8.7 4.7 2.4 5.4 4.5l-.8-4.1c-.1-.5-.5-.7-.9-.7z" fill="#F7B600"/>
-        </svg>
-
-        <!-- Mastercard -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="Mastercard">
-          <rect width="38" height="24" rx="3" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.8"/>
-          <circle cx="14.5" cy="12" r="6.5" fill="#EB001B"/>
-          <circle cx="23.5" cy="12" r="6.5" fill="#F79E1B"/>
-          <path d="M19 7.2a6.45 6.45 0 0 0-2.5 4.8c0 1.9 1 3.7 2.5 4.8 1.5-1.1 2.5-2.9 2.5-4.8s-1-3.7-2.5-4.8z" fill="#FF5F00"/>
-        </svg>
-
-        <!-- American Express -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="American Express">
-          <rect width="38" height="24" rx="3" fill="#006FCF"/>
-          <path d="M6 8.2h3.3l1.8 4.2 1.8-4.2h3.3v7.6h-2.1v-4.9l-1.9 4.9h-2.2L8.1 10.9v4.9H6V8.2zm14.8 0h5.6v1.7h-3.7v1.2h3.5v1.7h-3.5v1.3h3.8v1.7h-5.7V8.2zm6.7 0h2.3l1.8 3.1 1.7-3.1h2.3l-2.8 4.6 3 4.2h-2.4l-1.8-3.1-1.8 3.1h-2.4l3-4.2-2.9-4.6z" fill="#ffffff"/>
-        </svg>
-
-        <!-- PayPal -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="PayPal">
-          <rect width="38" height="24" rx="3" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.8"/>
-          <path d="M13.5 17.5h2.1l1.5-9.3h3.5c2.4 0 3.8 1.1 3.4 3.3-.4 2.3-2.1 3.6-4.5 3.6h-1.6l-.7 4.4h-3.7l0-2z" fill="#003087"/>
-          <path d="M15.8 15.5h2.3c2.4 0 4.1-1.3 4.5-3.6.4-2.2-1-3.3-3.4-3.3h-3.5l-1.5 9.3h1.6l0-2.4z" fill="#0079C1" opacity="0.85"/>
-          <path d="M14.9 11.9l.6-3.7h3.5c1.4 0 2.4.3 2.9.9.4.5.5 1.3.3 2.2-.4 2-1.9 3.2-3.8 3.2h-2.3l-.6 3.5h-1.8l1.2-6.1z" fill="#00457C" opacity="0.25"/>
-        </svg>
-
-        <!-- Apple Pay -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="Apple Pay">
-          <rect width="38" height="24" rx="3" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.8"/>
-          <path d="M13.8 9.8c-.3.4-.8.7-1.3.6-.1-.5.2-1 .5-1.4.3-.4.8-.6 1.3-.6.1.5-.2 1-.5 1.4zm.5 1.4c-.7 0-1.3.4-1.7.4-.4 0-1-.4-1.6-.4-.8 0-1.6.5-2.1 1.3-.9 1.6-.2 3.9.7 5.2.4.6 1 1.3 1.7 1.3.7 0 .9-.4 1.7-.4.8 0 1 .4 1.7.4.7 0 1.2-.6 1.7-1.3.5-.7.7-1.4.7-1.4-.1 0-1.4-.5-1.4-2.1 0-1.3 1.1-1.9 1.1-2-.6-.9-1.5-1-1.8-1.1zm5.9-2.2h-2.1v9.3h1.4v-3.3h.7c2.1 0 3.4-1.3 3.4-3 0-1.8-1.3-3-3.4-3zm-.1 4.5h-.6V10.3h.6c1.2 0 1.9.6 1.9 1.5 0 1-.7 1.7-1.9 1.7zm6.3-.4c-1.2 0-2.1.9-2.1 2.1 0 1.3 1 2.1 2.1 2.1.6 0 1.1-.3 1.4-.7v.6h1.3V11h-1.3v.6c-.3-.4-.8-.7-1.4-.7zm.2 3c-.5 0-1-.4-1-1s.4-1 1-1 1 .4 1 1c0 .5-.5 1-1 1zm4.6.8l-1.4-3.8h-1.5l2.2 5.1-1.6 3.3h1.4l4.1-8.4h-1.5l-1.7 3.8z" fill="#000000"/>
-        </svg>
-
-        <!-- Google Pay -->
-        <svg class="pay-card-svg" viewBox="0 0 38 24" width="38" height="24" aria-label="Google Pay">
-          <rect width="38" height="24" rx="3" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.8"/>
-          <path d="M14.9 12.2c0-.3 0-.6-.1-.8H10.7v1.7h2.4c-.1.6-.4 1.1-.9 1.4v1.2h1.4c.9-.8 1.3-2.1 1.3-3.5z" fill="#4285F4"/>
-          <path d="M10.7 16.5c1.2 0 2.2-.4 2.9-1.1l-1.4-1.2c-.4.3-.9.5-1.5.5-1.1 0-2.1-.8-2.5-1.8H6.8v1.2c.8 1.5 2.2 2.4 3.9 2.4z" fill="#34A853"/>
-          <path d="M8.2 12.9c-.1-.3-.2-.7-.2-1s.1-.7.2-1V9.7H6.8c-.3.6-.5 1.4-.5 2.2s.2 1.6.5 2.2l1.4-1.2z" fill="#FBBC04"/>
-          <path d="M10.7 8.8c.7 0 1.3.2 1.7.7l1.3-1.3c-.8-.8-1.8-1.2-3-1.2-1.7 0-3.1.9-3.9 2.4l1.4 1.2c.4-1 1.4-1.8 2.5-1.8z" fill="#EA4335"/>
-          <path d="M19.1 8.7h-1.4v7.5h1.4V8.7zm5.3 2.6c-1 0-1.9.8-1.9 1.9s.9 1.9 1.9 1.9c.5 0 1-.2 1.3-.6v.5h1.3V9h-1.3v.6c-.3-.4-.8-.6-1.3-.6zm.2 2.7c-.5 0-.9-.4-.9-.9s.4-.9.9-.9.9.4.9.9c0 .6-.4.9-.9.9zm4.2.7l-1.3-3.4h-1.4l2.1 4.7-1.5 3.2h1.4l3.7-7.9h-1.4l-1.6 3.4z" fill="#5F6368"/>
-        </svg>
+      <div class="payment-icons-group" aria-label="Accepted payment methods">
+        {paymentMethods.map((method) => (
+          <img
+            src={method.src}
+            alt={method.name}
+            title={method.name}
+            class="pay-card-img"
+            width="38"
+            height="24"
+            loading="lazy"
+            decoding="async"
+          />
+        ))}
       </div>
 
       <p class="copyright-txt">Address: Room 803B, 8/F, West Coast International Building, 290-296 Un Chau Street, Cheung Sha Wan, Hong Kong</p>
@@ -310,20 +289,24 @@ for (const locale of SUPPORTED_LOCALES) {
   .payment-icons-group {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
   }
 
-  /* 支付卡徽标微调 */
-  .pay-card-svg {
-    height: 24px;
+  /* 支付卡徽标统一样式 */
+  .pay-card-img {
+    height: 26px;
     width: auto;
-    border-radius: 3px;
+    display: block;
+    border-radius: 4px;
+    border: 1px solid #e8e4dc;
+    background: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     transition: transform 0.2s ease;
+    object-fit: contain;
   }
 
-  .pay-card-svg:hover {
+  .pay-card-img:hover {
     transform: translateY(-1px);
   }
 
@@ -369,8 +352,8 @@ for (const locale of SUPPORTED_LOCALES) {
     .payment-icons-group {
       gap: 8px;
     }
-    .pay-card-svg {
-      height: 22px;
+    .pay-card-img {
+      height: 24px;
     }
   }
 </style>
