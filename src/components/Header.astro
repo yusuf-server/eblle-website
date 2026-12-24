@@ -2624,7 +2624,14 @@ const newArrivalSubcategories = [
           const now = new Date();
           const currentYm = now.getFullYear() * 12 + (now.getMonth() + 1);
           const minYm = currentYm - 5; // 含当前月在内共最近 6 个月
-
+          const currentLabel = `${now.getFullYear()}.${now.getMonth() + 1}.NEW`;
+const hasCurrentMonth = subCats.some((c: any) =>
+  String(c.name || '').toUpperCase().includes(currentLabel) ||
+  String(c.slug || '').toLowerCase().includes(`${now.getFullYear()}-${now.getMonth() + 1}-new`)
+);
+if (!hasCurrentMonth) {
+  return; // 接口未同步到当月分类时，保留 SSR 已经生成的最近 6 个月列表
+}
           subCats = subCats.filter((cat: any) => {
             const match = String(cat.name || '').match(/(\d{4})[.\-](\d{1,2})/);
             if (!match) return true; // 非年月命名的子分类保留
