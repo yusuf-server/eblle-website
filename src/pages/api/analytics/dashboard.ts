@@ -20,33 +20,56 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   const url = new URL(request.url);
-  const range = url.searchParams.get('range') || '7d';
+  const range = url.searchParams.get('range') || 'today';
+  const startDateParam = url.searchParams.get('startDate'); // YYYY-MM-DD
+  const endDateParam = url.searchParams.get('endDate');     // YYYY-MM-DD
   const countryFilter = url.searchParams.get('country') || 'ALL';
   const userTypeFilter = url.searchParams.get('userType') || 'ALL';
   const orderedFilter = url.searchParams.get('ordered') || 'ALL';
   const paymentFilter = url.searchParams.get('payment') || 'ALL';
 
-  // 分页参数（每页 20 条，兼顾 D1 读取行数控制与历史数据检索）
   const page = Math.max(1, Number(url.searchParams.get('page') || 1));
   const pageSize = 20;
   const offset = (page - 1) * pageSize;
 
-  const daysMap: Record<string, number> = { today: 1, '7d': 7, '30d': 30, month: 90 };
-  const spanDays = daysMap[range] ?? 7;
-
   const now = Date.now();
-  const currentStart = new Date(now - (spanDays - 1) * 86400000).toISOString().slice(0, 10);
-  const prevStart = new Date(now - (spanDays * 2 - 1) * 86400000).toISOString().slice(0, 10);
-  const prevEnd = new Date(now - spanDays * 86400000).toISOString().slice(0, 10);
+  const todayStr = new Date(now).toISOString().slice(0, 10);
+
+  let currentStart = todayStr;
+  let currentEnd = todayStr;
+  let prevStart = new Date(now - 86400000).toISOString().slice(0, 10);
+  let prevEnd = prevStart;
+  let isSingleDay = false;
+
+  if (range === 'custom' && startDateParam && endDateParam) {
+    currentStart = startDateParam <= endDateParam ? startDateParam : endDateParam;
+    currentEnd = startDateParam <= endDateParam ? endDateParam : startDateParam;
+    isSingleDay = currentStart === currentEnd;
+
+    const sTime = new Date(`${currentStart}T00:00:00Z`).getTime();
+    const eTime = new Date(`${currentEnd}T00:00:00Z`).getTime();
+    const spanDays = Math.max(1, Math.round((eTime - sTime) / 86400000) + 1);
+
+    prevEnd = new Date(sTime - 86400000).toISOString().slice(0, 10);
+    prevStart = new Date(sTime - spanDays * 86400000).toISOString().slice(0, 10);
+  } else {
+    const daysMap: Record<string, number> = { today: 1, '7d': 7, '30d': 30, month: 90 };
+    const spanDays = daysMap[range] ?? 1;
+    isSingleDay = spanDays === 1;
+    currentStart = new Date(now - (spanDays - 1) * 86400000).toISOString().slice(0, 10);
+    currentEnd = todayStr;
+    prevStart = new Date(now - (spanDays * 2 - 1) * 86400000).toISOString().slice(0, 10);
+    prevEnd = new Date(now - spanDays * 86400000).toISOString().slice(0, 10);
+  }
 
   try {
     let trendsResults: any[] = [];
     let prevTrendsResults: any[] = [];
 
-    // 1. 趋势数据：'today' 按小时聚合 24 小时分时折线；其余周期按天查询 daily_metrics
-    if (range === 'today') {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const yesterdayStr = new Date(now - 86400000).toISOString().slice(0, 10);
+    // 1. 趋势数据：单日（今日或日历选某一天）按 24 小时分时聚合；多日按天查询 daily_metrics
+    if (isSingleDay) {
+      const targetDay = currentStart;
+      const compareDay = prevStart;
 
       const hourlyRes = await db
         .prepare(
@@ -67,17 +90,17 @@ export const GET: APIRoute = async ({ request }) => {
            GROUP BY d_str, hour_str
            ORDER BY hour_str ASC`
         )
-        .bind(todayStr, yesterdayStr)
+        .bind(targetDay, compareDay)
         .all();
 
       const rows = hourlyRes.results || [];
-      const currentHour = new Date().getUTCHours();
-      const maxHour = Math.max(currentHour, 5);
+      const isToday = targetDay === todayStr;
+      const maxHour = isToday ? Math.max(new Date().getUTCHours(), 5) : 23;
 
       for (let h = 0; h <= maxHour; h++) {
         const hh = `${String(h).padStart(2, '0')}:00`;
-        const curRow = rows.find((r: any) => r.d_str === todayStr && r.hour_str === hh);
-        const prevRow = rows.find((r: any) => r.d_str === yesterdayStr && r.hour_str === hh);
+        const curRow = rows.find((r: any) => r.d_str === targetDay && r.hour_str === hh);
+        const prevRow = rows.find((r: any) => r.d_str === compareDay && r.hour_str === hh);
 
         trendsResults.push({
           date_str: hh,
@@ -110,10 +133,10 @@ export const GET: APIRoute = async ({ request }) => {
         .prepare(
           `SELECT date_str, uv_count, pv_count, cart_count, checkout_count, order_count, gmv, refund_count, refund_amount, dispute_count
            FROM daily_metrics
-           WHERE country = 'ALL' AND payment_method = 'ALL' AND date_str >= ?
+           WHERE country = 'ALL' AND payment_method = 'ALL' AND date_str >= ? AND date_str <= ?
            ORDER BY date_str ASC`
         )
-        .bind(currentStart)
+        .bind(currentStart, currentEnd)
         .all();
 
       const prevTrendsRes = await db
@@ -130,15 +153,18 @@ export const GET: APIRoute = async ({ request }) => {
       prevTrendsResults = prevTrendsRes.results || [];
     }
 
-    // 2. 支付渠道拆分 (PayPal vs Airwallex)
+    const startDateTime = `${currentStart} 00:00:00`;
+    const endDateTime = `${currentEnd} 23:59:59`;
+
+    // 2. 支付渠道拆分
     const paymentRes = await db
       .prepare(
         `SELECT payment_method, SUM(order_count) as orders, SUM(gmv) as gmv, SUM(refund_count) as refunds, SUM(dispute_count) as disputes
          FROM daily_metrics
-         WHERE country = 'ALL' AND payment_method != 'ALL' AND date_str >= ?
+         WHERE country = 'ALL' AND payment_method != 'ALL' AND date_str >= ? AND date_str <= ?
          GROUP BY payment_method`
       )
-      .bind(currentStart)
+      .bind(currentStart, currentEnd)
       .all();
 
     // 3. 按国家/地区 Top 10 排行
@@ -146,12 +172,12 @@ export const GET: APIRoute = async ({ request }) => {
       .prepare(
         `SELECT country, COUNT(*) as visitors, SUM(total_orders) as orders, SUM(total_spent) as gmv
          FROM visitor_profiles
-         WHERE last_seen_at >= ? AND country != 'UNKNOWN'
+         WHERE last_seen_at >= ? AND last_seen_at <= ? AND country != 'UNKNOWN'
          GROUP BY country
          ORDER BY gmv DESC, visitors DESC
          LIMIT 10`
       )
-      .bind(`${currentStart} 00:00:00`)
+      .bind(startDateTime, endDateTime)
       .all();
 
     // 4. 注册会员 vs 匿名访客归因对比
@@ -163,26 +189,28 @@ export const GET: APIRoute = async ({ request }) => {
            SUM(total_orders) as orders,
            SUM(total_spent) as gmv
          FROM visitor_profiles
-         WHERE last_seen_at >= ?
+         WHERE last_seen_at >= ? AND last_seen_at <= ?
          GROUP BY identity_type`
       )
-      .bind(`${currentStart} 00:00:00`)
+      .bind(startDateTime, endDateTime)
       .all();
 
-    // 5. 动态获取库中所有实际出现过的国家/地区（供筛选下拉框自动渲染）
+    // 5. 动态国家列表（联动当前时间范围）
     const allCountriesRes = await db
       .prepare(
         `SELECT country, COUNT(*) as cnt
          FROM visitor_profiles
-         WHERE country IS NOT NULL AND country != '' AND country != 'UNKNOWN'
+         WHERE last_seen_at >= ? AND last_seen_at <= ?
+           AND country IS NOT NULL AND country != '' AND country != 'UNKNOWN'
          GROUP BY country
          ORDER BY cnt DESC`
       )
+      .bind(startDateTime, endDateTime)
       .all();
 
-    // 6. 单用户行为与订单明细表（支持多条件筛选 + 分页）
-    const conditions: string[] = ['1=1'];
-    const params: any[] = [];
+    // 6. 单用户行为与订单明细表（严格跟随所选时间范围同步筛选 + 分页）
+    const conditions: string[] = ['last_seen_at >= ?', 'last_seen_at <= ?'];
+    const params: any[] = [startDateTime, endDateTime];
 
     if (countryFilter !== 'ALL') {
       conditions.push('country = ?');
@@ -225,6 +253,7 @@ export const GET: APIRoute = async ({ request }) => {
 
     return new Response(
       JSON.stringify({
+        appliedRange: { start: currentStart, end: currentEnd, isSingleDay },
         trends: trendsResults,
         prevTrends: prevTrendsResults,
         payments: paymentRes.results || [],

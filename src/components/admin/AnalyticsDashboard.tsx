@@ -1,5 +1,5 @@
 // src/components/admin/AnalyticsDashboard.tsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -11,7 +11,20 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Globe, TrendingUp, Lock, RefreshCw, LogOut, Eye, X, ShoppingBag, Compass } from 'lucide-react';
+import {
+  Globe,
+  TrendingUp,
+  Lock,
+  RefreshCw,
+  LogOut,
+  Eye,
+  X,
+  ShoppingBag,
+  Compass,
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -38,53 +51,16 @@ interface DailyMetric {
 }
 
 const COUNTRY_NAMES: Record<string, string> = {
-  US: '美国',
-  GB: '英国',
-  AU: '澳大利亚',
-  CA: '加拿大',
-  DE: '德国',
-  FR: '法国',
-  IT: '意大利',
-  ES: '西班牙',
-  NL: '荷兰',
-  SE: '瑞典',
-  NO: '挪威',
-  DK: '丹麦',
-  FI: '芬兰',
-  CH: '瑞士',
-  AT: '奥地利',
-  BE: '比利时',
-  IE: '爱尔兰',
-  PT: '葡萄牙',
-  PL: '波兰',
-  CZ: '捷克',
-  GR: '希腊',
-  JP: '日本',
-  KR: '韩国',
-  SG: '新加坡',
-  HK: '中国香港',
-  TW: '中国台湾',
-  MO: '中国澳门',
-  CN: '中国大陆',
-  MY: '马来西亚',
-  TH: '泰国',
-  VN: '越南',
-  PH: '菲律宾',
-  ID: '印度尼西亚',
-  IN: '印度',
-  AE: '阿联酋',
-  SA: '沙特阿拉伯',
-  QA: '卡塔尔',
-  KW: '科威特',
-  IL: '以色列',
-  TR: '土耳其',
-  BR: '巴西',
-  MX: '墨西哥',
-  AR: '阿根廷',
-  CL: '智利',
-  CO: '哥伦比亚',
-  NZ: '新西兰',
-  ZA: '南非',
+  US: '美国', GB: '英国', AU: '澳大利亚', CA: '加拿大', DE: '德国',
+  FR: '法国', IT: '意大利', ES: '西班牙', NL: '荷兰', SE: '瑞典',
+  NO: '挪威', DK: '丹麦', FI: '芬兰', CH: '瑞士', AT: '奥地利',
+  BE: '比利时', IE: '爱尔兰', PT: '葡萄牙', PL: '波兰', CZ: '捷克',
+  GR: '希腊', JP: '日本', KR: '韩国', SG: '新加坡', HK: '中国香港',
+  TW: '中国台湾', MO: '中国澳门', CN: '中国大陆', MY: '马来西亚', TH: '泰国',
+  VN: '越南', PH: '菲律宾', ID: '印度尼西亚', IN: '印度', AE: '阿联酋',
+  SA: '沙特阿拉伯', QA: '卡塔尔', KW: '科威特', IL: '以色列', TR: '土耳其',
+  BR: '巴西', MX: '墨西哥', AR: '阿根廷', CL: '智利', CO: '哥伦比亚',
+  NZ: '新西兰', ZA: '南非',
 };
 
 function formatCountryLabel(code: string, count?: number) {
@@ -101,6 +77,14 @@ function calcDelta(curr: number, prev: number): { text: string; isPositive: bool
     text: `${pct >= 0 ? '↗' : '↘'} ${Math.abs(pct).toFixed(1)}%`,
     isPositive: pct >= 0,
   };
+}
+
+function pad2(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+function toYMD(y: number, mZeroBased: number, d: number) {
+  return `${y}-${pad2(mZeroBased + 1)}-${pad2(d)}`;
 }
 
 function Sparkline({
@@ -153,18 +137,30 @@ export default function AnalyticsDashboard() {
   const [error, setError] = useState('');
 
   const [activeTab, setActiveTab] = useState<'overview' | 'live'>('overview');
-  const [range, setRange] = useState('7d');
+
+  // 默认时间选项为「今日 (today)」
+  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const [range, setRange] = useState('today');
+  const [customStart, setCustomStart] = useState(todayStr);
+  const [customEnd, setCustomEnd] = useState(todayStr);
+
+  // 日历弹窗状态
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const calendarRef = useRef<HTMLDivElement | null>(null);
+  const nowObj = new Date();
+  const [viewYear, setViewYear] = useState(nowObj.getFullYear());
+  const [viewMonth, setViewMonth] = useState(nowObj.getMonth()); // 0 - 11
+  const [draftStart, setDraftStart] = useState<string>(todayStr);
+  const [draftEnd, setDraftEnd] = useState<string>(todayStr);
+
   const [showCompare, setShowCompare] = useState(true);
   const [countryFilter, setCountryFilter] = useState('ALL');
   const [userTypeFilter, setUserTypeFilter] = useState('ALL');
   const [orderedFilter, setOrderedFilter] = useState('ALL');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
 
-  // 分页状态
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 1 });
-
-  // 动态国家列表
   const [availableCountries, setAvailableCountries] = useState<{ country: string; cnt: number }[]>([]);
 
   const [trends, setTrends] = useState<DailyMetric[]>([]);
@@ -178,11 +174,21 @@ export default function AnalyticsDashboard() {
   const [todaySummary, setTodaySummary] = useState({ gmv: 0, order_count: 0, uv_count: 0 });
   const [focusCoords, setFocusCoords] = useState<{ lat: number; lng: number } | null>(null);
 
-  // 访客详情抽屉状态
   const [selectedVisitor, setSelectedVisitor] = useState<any | null>(null);
   const [selectedProfileDetail, setSelectedProfileDetail] = useState<any | null>(null);
   const [visitorEvents, setVisitorEvents] = useState<any[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  // 点击弹窗外部自动关闭日历
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (calendarRef.current && !calendarRef.current.contains(e.target as Node)) {
+        setCalendarOpen(false);
+      }
+    };
+    if (calendarOpen) document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [calendarOpen]);
 
   useEffect(() => {
     const saved = localStorage.getItem('_eb_admin_token');
@@ -192,10 +198,9 @@ export default function AnalyticsDashboard() {
     }
   }, []);
 
-  // 任意筛选条件变动时，自动回到第 1 页
   useEffect(() => {
     setPage(1);
-  }, [range, countryFilter, userTypeFilter, orderedFilter, paymentFilter]);
+  }, [range, customStart, customEnd, countryFilter, userTypeFilter, orderedFilter, paymentFilter]);
 
   const handleLogout = () => {
     localStorage.removeItem('_eb_admin_token');
@@ -204,6 +209,14 @@ export default function AnalyticsDashboard() {
     setIsAuthed(false);
     setSelectedVisitor(null);
     setSelectedProfileDetail(null);
+  };
+
+  // 切换到分析总览时默认回到「今日」
+  const switchToOverview = () => {
+    setActiveTab('overview');
+    setRange('today');
+    setCustomStart(todayStr);
+    setCustomEnd(todayStr);
   };
 
   const openVisitorDetail = async (visitorRow: any) => {
@@ -238,6 +251,11 @@ export default function AnalyticsDashboard() {
         payment: paymentFilter,
         page: String(targetPage),
       });
+      if (range === 'custom') {
+        qs.set('startDate', customStart);
+        qs.set('endDate', customEnd);
+      }
+
       const res = await fetch(`/api/analytics/dashboard?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${activeToken}` },
       });
@@ -287,7 +305,7 @@ export default function AnalyticsDashboard() {
       fetchOverviewData(token, page);
       fetchLiveData(token);
     }
-  }, [isAuthed, range, countryFilter, userTypeFilter, orderedFilter, paymentFilter, page]);
+  }, [isAuthed, range, customStart, customEnd, countryFilter, userTypeFilter, orderedFilter, paymentFilter, page]);
 
   useEffect(() => {
     if (!isAuthed || !token) return;
@@ -296,6 +314,51 @@ export default function AnalyticsDashboard() {
     }, activeTab === 'live' ? 5000 : 15000);
     return () => clearInterval(interval);
   }, [isAuthed, token, activeTab]);
+
+  // 日历网格生成
+  const calendarDays = useMemo(() => {
+    const firstDayWeekday = new Date(viewYear, viewMonth, 1).getDay(); // 0=周日
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDayWeekday; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const handleCalendarDayClick = (day: number) => {
+    const clicked = toYMD(viewYear, viewMonth, day);
+    if (!draftStart || (draftStart && draftEnd && draftStart !== draftEnd)) {
+      setDraftStart(clicked);
+      setDraftEnd(clicked);
+    } else if (clicked < draftStart) {
+      setDraftStart(clicked);
+      setDraftEnd(draftStart);
+    } else {
+      setDraftEnd(clicked);
+    }
+  };
+
+  const applyCustomCalendar = () => {
+    if (!draftStart) return;
+    const finalEnd = draftEnd || draftStart;
+    setCustomStart(draftStart <= finalEnd ? draftStart : finalEnd);
+    setCustomEnd(draftStart <= finalEnd ? finalEnd : draftStart);
+    setRange('custom');
+    setCalendarOpen(false);
+  };
+
+  const shiftMonth = (delta: number) => {
+    const d = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  };
+
+  const yearOptions = useMemo(() => {
+    const curY = new Date().getFullYear();
+    const arr: number[] = [];
+    for (let y = curY - 3; y <= curY + 1; y++) arr.push(y);
+    return arr;
+  }, []);
 
   const kpi = useMemo(() => {
     const sumMetrics = (arr: DailyMetric[]) =>
@@ -360,7 +423,6 @@ export default function AnalyticsDashboard() {
     });
   }, [trends, prevTrends]);
 
-  // 当前实时购物车商品（支持删减后同步最新状态，无快照时兜底历史加购记录）
   const currentCartItems = useMemo(() => {
     try {
       const rawSnap = selectedProfileDetail?.cart_snapshot;
@@ -395,7 +457,6 @@ export default function AnalyticsDashboard() {
     return items;
   }, [selectedProfileDetail, visitorEvents]);
 
-  // 解析已付款订单 & 退款订单明细
   const visitorOrders = useMemo(() => {
     return visitorEvents
       .filter((ev) => ev.event_type === 'order_paid' || ev.event_type === 'order_refunded')
@@ -498,7 +559,7 @@ export default function AnalyticsDashboard() {
             <div style={{ padding: '6px 10px', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6d7175' }}>数据中心 (ANALYTICS)</div>
 
             <button
-              onClick={() => setActiveTab('overview')}
+              onClick={switchToOverview}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 8, fontSize: 13, border: 'none', cursor: 'pointer', backgroundColor: activeTab === 'overview' ? '#ffffff' : 'transparent', color: activeTab === 'overview' ? '#202223' : '#5c5f62', fontWeight: activeTab === 'overview' ? 600 : 400, boxShadow: activeTab === 'overview' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none' }}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -550,6 +611,7 @@ export default function AnalyticsDashboard() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  {/* 快捷时间切换 */}
                   <div style={{ display: 'inline-flex', backgroundColor: '#ffffff', borderRadius: 8, padding: 2, border: '1px solid #c9cccf', fontSize: 12, fontWeight: 500 }}>
                     {[
                       { id: 'today', label: '今日' },
@@ -559,12 +621,167 @@ export default function AnalyticsDashboard() {
                     ].map((t) => (
                       <button
                         key={t.id}
-                        onClick={() => setRange(t.id)}
+                        onClick={() => {
+                          setRange(t.id);
+                          setCalendarOpen(false);
+                        }}
                         style={{ padding: '6px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', backgroundColor: range === t.id ? '#202223' : 'transparent', color: range === t.id ? '#ffffff' : '#5c5f62', fontWeight: 500 }}
                       >
                         {t.label}
                       </button>
                     ))}
+                  </div>
+
+                  {/* 自定义日历选择器（支持切换年 / 月 / 单日或区间） */}
+                  <div ref={calendarRef} style={{ position: 'relative' }}>
+                    <button
+                      onClick={() => {
+                        setDraftStart(range === 'custom' ? customStart : todayStr);
+                        setDraftEnd(range === 'custom' ? customEnd : todayStr);
+                        const base = new Date(`${range === 'custom' ? customStart : todayStr}T00:00:00`);
+                        setViewYear(base.getFullYear());
+                        setViewMonth(base.getMonth());
+                        setCalendarOpen(!calendarOpen);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        backgroundColor: range === 'custom' ? '#202223' : '#ffffff',
+                        color: range === 'custom' ? '#ffffff' : '#202223',
+                        border: '1px solid #c9cccf',
+                        borderRadius: 8,
+                        padding: '6px 12px',
+                        fontSize: 12,
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <CalendarIcon className="w-3.5 h-3.5" />
+                      <span>
+                        {range === 'custom'
+                          ? customStart === customEnd
+                            ? customStart
+                            : `${customStart} 至 ${customEnd}`
+                          : '自选日历'}
+                      </span>
+                    </button>
+
+                    {calendarOpen && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 8px)',
+                          right: 0,
+                          width: 292,
+                          backgroundColor: '#ffffff',
+                          borderRadius: 12,
+                          border: '1px solid #dfe3e8',
+                          boxShadow: '0 10px 28px rgba(0,0,0,0.12)',
+                          padding: 14,
+                          zIndex: 60,
+                        }}
+                      >
+                        {/* 年月切换栏 */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 6 }}>
+                          <button
+                            onClick={() => shiftMonth(-1)}
+                            style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid #e1e3e5', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            title="上个月"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <select
+                              value={viewYear}
+                              onChange={(e) => setViewYear(Number(e.target.value))}
+                              style={{ padding: '3px 6px', borderRadius: 6, border: '1px solid #e1e3e5', fontSize: 12, fontWeight: 600, backgroundColor: '#fff', cursor: 'pointer' }}
+                            >
+                              {yearOptions.map((y) => (
+                                <option key={y} value={y}>{y}年</option>
+                              ))}
+                            </select>
+
+                            <select
+                              value={viewMonth}
+                              onChange={(e) => setViewMonth(Number(e.target.value))}
+                              style={{ padding: '3px 6px', borderRadius: 6, border: '1px solid #e1e3e5', fontSize: 12, fontWeight: 600, backgroundColor: '#fff', cursor: 'pointer' }}
+                            >
+                              {Array.from({ length: 12 }).map((_, m) => (
+                                <option key={m} value={m}>{m + 1}月</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <button
+                            onClick={() => shiftMonth(1)}
+                            style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid #e1e3e5', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            title="下个月"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* 星期表头 */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: 11, color: '#6d7175', marginBottom: 6 }}>
+                          {['日', '一', '二', '三', '四', '五', '六'].map((w) => (
+                            <div key={w}>{w}</div>
+                          ))}
+                        </div>
+
+                        {/* 日期网格 */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 }}>
+                          {calendarDays.map((day, idx) => {
+                            if (day === null) return <div key={`empty-${idx}`} />;
+                            const ymd = toYMD(viewYear, viewMonth, day);
+                            const isSelectedEdge = ymd === draftStart || ymd === draftEnd;
+                            const isInRange = draftStart && draftEnd && ymd > draftStart && ymd < draftEnd;
+                            const isTodayCell = ymd === todayStr;
+
+                            return (
+                              <button
+                                key={ymd}
+                                onClick={() => handleCalendarDayClick(day)}
+                                style={{
+                                  height: 32,
+                                  borderRadius: isSelectedEdge ? 6 : isInRange ? 2 : 6,
+                                  border: isTodayCell && !isSelectedEdge ? '1px solid #008060' : 'none',
+                                  backgroundColor: isSelectedEdge ? '#202223' : isInRange ? '#e3f1df' : 'transparent',
+                                  color: isSelectedEdge ? '#ffffff' : isInRange ? '#008060' : '#202223',
+                                  fontSize: 12,
+                                  fontWeight: isSelectedEdge || isTodayCell ? 600 : 400,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {day}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* 当前选中区间与操作按钮 */}
+                        <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f2f4', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
+                          <span style={{ color: '#6d7175' }}>
+                            {draftStart === draftEnd ? `单日：${draftStart}` : `${draftStart} ~ ${draftEnd}`}
+                          </span>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              onClick={() => setCalendarOpen(false)}
+                              style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #c9cccf', backgroundColor: '#fff', fontSize: 11, cursor: 'pointer' }}
+                            >
+                              取消
+                            </button>
+                            <button
+                              onClick={applyCustomCalendar}
+                              style={{ padding: '4px 10px', borderRadius: 6, border: 'none', backgroundColor: '#008060', color: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                            >
+                              应用
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -751,15 +968,14 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
 
-              {/* 第三排：访客行为轨迹与订单明细表（含动态国家筛选 + 真实分页） */}
+              {/* 第三排：访客行为轨迹与订单明细表（跟随顶部时间范围同步过滤） */}
               <div style={{ backgroundColor: '#fff', borderRadius: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(63,63,68,0.06)', overflow: 'hidden' }}>
                 <div style={{ padding: 20, borderBottom: '1px solid #e1e3e5', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <div>
                     <h2 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>实时访客行为轨迹与订单归因明细</h2>
-                    <p style={{ fontSize: 12, color: '#6d7175', marginTop: 2 }}>识别 AI 搜索 / Google / 社媒来源，点击「详情」查看实时购物车、成交/退款订单与访问路径</p>
+                    <p style={{ fontSize: 12, color: '#6d7175', marginTop: 2 }}>已随上方时间范围同步过滤，点击「详情」查看实时购物车、成交/退款订单与访问路径</p>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {/* 动态国家下拉筛选：自动根据实际进站国家生成选项 */}
                     <Select value={countryFilter} onValueChange={setCountryFilter}>
                       <SelectTrigger className="w-[145px] h-8 text-xs"><SelectValue placeholder="全部国家" /></SelectTrigger>
                       <SelectContent>
@@ -817,7 +1033,7 @@ export default function AnalyticsDashboard() {
                     </thead>
                     <tbody>
                       {visitors.length === 0 ? (
-                        <tr><td colSpan={8} style={{ padding: '32px 0', textAlign: 'center', color: '#6d7175' }}>暂无符合条件的记录</td></tr>
+                        <tr><td colSpan={8} style={{ padding: '32px 0', textAlign: 'center', color: '#6d7175' }}>该时间范围内暂无符合条件的记录</td></tr>
                       ) : (
                         visitors.map((v) => (
                           <tr key={v.visitor_id} style={{ borderBottom: '1px solid #f1f2f4' }}>
@@ -856,7 +1072,7 @@ export default function AnalyticsDashboard() {
                   </table>
                 </div>
 
-                {/* 表格底部分页控制栏（每页 20 条） */}
+                {/* 分页控制栏 */}
                 <div style={{ padding: '12px 20px', borderTop: '1px solid #e1e3e5', backgroundColor: '#fafbfb', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: '#5c5f62' }}>
                   <div>
                     共 <strong>{pagination.total}</strong> 条访客记录 · 第 <strong>{pagination.page}</strong> / {pagination.totalPages} 页
@@ -897,7 +1113,6 @@ export default function AnalyticsDashboard() {
               </div>
             </div>
           ) : (
-            /* 视图 2：Shopify Live View 3D 地球 */
             <div style={{ width: '100%', height: 'calc(100vh - 56px)', minHeight: 680 }}>
               <ShopifyLiveGlobe visitors={liveVisitors} todaySummary={todaySummary} focusCoords={focusCoords} />
             </div>
@@ -905,7 +1120,7 @@ export default function AnalyticsDashboard() {
         </main>
       </div>
 
-      {/* 右侧滑出抽屉：单用户完整浏览轨迹、实时购物车与成交/退款订单商品明细 */}
+      {/* 右侧滑出抽屉 */}
       {selectedVisitor && (
         <div
           onClick={() => setSelectedVisitor(null)}
@@ -915,7 +1130,6 @@ export default function AnalyticsDashboard() {
             onClick={(e) => e.stopPropagation()}
             style={{ width: '100%', maxWidth: 480, height: '100%', backgroundColor: '#ffffff', boxShadow: '-4px 0 24px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
           >
-            {/* 抽屉头部 */}
             <div style={{ padding: '16px 20px', borderBottom: '1px solid #e1e3e5', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>访客完整行为与订单明细</h3>
@@ -929,9 +1143,7 @@ export default function AnalyticsDashboard() {
               </button>
             </div>
 
-            {/* 抽屉滚动内容区 */}
             <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {/* 1. 访客画像与来源渠道卡片 */}
               <div style={{ backgroundColor: '#f6f6f7', borderRadius: 10, padding: 14, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: '#6d7175', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Compass className="w-3.5 h-3.5" /> 流量来源：</span>
@@ -951,7 +1163,6 @@ export default function AnalyticsDashboard() {
                 </div>
               </div>
 
-              {/* 2. 当前实时购物车商品（删减商品实时同步） */}
               <div>
                 <h4 style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <ShoppingBag className="w-4 h-4 text-[#008060]" />
@@ -980,7 +1191,6 @@ export default function AnalyticsDashboard() {
                 )}
               </div>
 
-              {/* 3. 已付款订单 & 退款订单明细（含订单号与购买/退款商品） */}
               <div>
                 <h4 style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>成交订单与退款明细 ({visitorOrders.length})</h4>
                 {visitorOrders.length === 0 ? (
@@ -1023,7 +1233,6 @@ export default function AnalyticsDashboard() {
                 )}
               </div>
 
-              {/* 4. 完整访问与操作时间线 */}
               <div>
                 <h4 style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>完整页面浏览与行为轨迹 ({visitorEvents.length})</h4>
                 {detailLoading ? (
