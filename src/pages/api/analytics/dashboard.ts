@@ -66,7 +66,7 @@ export const GET: APIRoute = async ({ request }) => {
     let trendsResults: any[] = [];
     let prevTrendsResults: any[] = [];
 
-    // 1. 趋势数据：单日（今日或日历选某一天）按 24 小时分时聚合；多日按天查询 daily_metrics
+    // 1. 趋势与漏斗数据：全部从 track_events 按独立 visitor_id 去重统计，彻底消除倒挂
     if (isSingleDay) {
       const targetDay = currentStart;
       const compareDay = prevStart;
@@ -78,9 +78,9 @@ export const GET: APIRoute = async ({ request }) => {
              substr(created_at, 12, 2) || ':00' as hour_str,
              COUNT(DISTINCT CASE WHEN event_type = 'page_view' THEN visitor_id END) as uv_count,
              SUM(CASE WHEN event_type = 'page_view' THEN 1 ELSE 0 END) as pv_count,
-             SUM(CASE WHEN event_type = 'add_to_cart' THEN 1 ELSE 0 END) as cart_count,
-             SUM(CASE WHEN event_type = 'begin_checkout' THEN 1 ELSE 0 END) as checkout_count,
-             SUM(CASE WHEN event_type = 'order_paid' THEN 1 ELSE 0 END) as order_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'add_to_cart' THEN visitor_id END) as cart_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'begin_checkout' THEN visitor_id END) as checkout_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'order_paid' THEN visitor_id END) as order_count,
              SUM(CASE WHEN event_type = 'order_paid' THEN amount ELSE 0 END) as gmv,
              SUM(CASE WHEN event_type = 'order_refunded' THEN 1 ELSE 0 END) as refund_count,
              SUM(CASE WHEN event_type = 'order_refunded' THEN amount ELSE 0 END) as refund_amount,
@@ -131,9 +131,20 @@ export const GET: APIRoute = async ({ request }) => {
     } else {
       const currentTrendsRes = await db
         .prepare(
-          `SELECT date_str, uv_count, pv_count, cart_count, checkout_count, order_count, gmv, refund_count, refund_amount, dispute_count
-           FROM daily_metrics
-           WHERE country = 'ALL' AND payment_method = 'ALL' AND date_str >= ? AND date_str <= ?
+          `SELECT
+             substr(created_at, 1, 10) as date_str,
+             COUNT(DISTINCT CASE WHEN event_type = 'page_view' THEN visitor_id END) as uv_count,
+             SUM(CASE WHEN event_type = 'page_view' THEN 1 ELSE 0 END) as pv_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'add_to_cart' THEN visitor_id END) as cart_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'begin_checkout' THEN visitor_id END) as checkout_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'order_paid' THEN visitor_id END) as order_count,
+             SUM(CASE WHEN event_type = 'order_paid' THEN amount ELSE 0 END) as gmv,
+             SUM(CASE WHEN event_type = 'order_refunded' THEN 1 ELSE 0 END) as refund_count,
+             SUM(CASE WHEN event_type = 'order_refunded' THEN amount ELSE 0 END) as refund_amount,
+             SUM(CASE WHEN event_type = 'order_disputed' THEN 1 ELSE 0 END) as dispute_count
+           FROM track_events
+           WHERE substr(created_at, 1, 10) >= ? AND substr(created_at, 1, 10) <= ?
+           GROUP BY date_str
            ORDER BY date_str ASC`
         )
         .bind(currentStart, currentEnd)
@@ -141,9 +152,20 @@ export const GET: APIRoute = async ({ request }) => {
 
       const prevTrendsRes = await db
         .prepare(
-          `SELECT date_str, uv_count, pv_count, cart_count, checkout_count, order_count, gmv, refund_count, refund_amount, dispute_count
-           FROM daily_metrics
-           WHERE country = 'ALL' AND payment_method = 'ALL' AND date_str >= ? AND date_str <= ?
+          `SELECT
+             substr(created_at, 1, 10) as date_str,
+             COUNT(DISTINCT CASE WHEN event_type = 'page_view' THEN visitor_id END) as uv_count,
+             SUM(CASE WHEN event_type = 'page_view' THEN 1 ELSE 0 END) as pv_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'add_to_cart' THEN visitor_id END) as cart_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'begin_checkout' THEN visitor_id END) as checkout_count,
+             COUNT(DISTINCT CASE WHEN event_type = 'order_paid' THEN visitor_id END) as order_count,
+             SUM(CASE WHEN event_type = 'order_paid' THEN amount ELSE 0 END) as gmv,
+             SUM(CASE WHEN event_type = 'order_refunded' THEN 1 ELSE 0 END) as refund_count,
+             SUM(CASE WHEN event_type = 'order_refunded' THEN amount ELSE 0 END) as refund_amount,
+             SUM(CASE WHEN event_type = 'order_disputed' THEN 1 ELSE 0 END) as dispute_count
+           FROM track_events
+           WHERE substr(created_at, 1, 10) >= ? AND substr(created_at, 1, 10) <= ?
+           GROUP BY date_str
            ORDER BY date_str ASC`
         )
         .bind(prevStart, prevEnd)
