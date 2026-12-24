@@ -11,7 +11,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
     // 获取产品基本信息
     const products = await getProducts({
       per_page: 10,
-      category: 942,
+      category: 1121,
       orderby: 'date',
       order: 'desc'
     });

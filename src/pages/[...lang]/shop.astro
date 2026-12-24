@@ -1884,6 +1884,33 @@ if (Astro.response) {
     justify-content: center;
     cursor: pointer;
   }
+
+  .wishlist-btn.is-active,
+.mobile-wishlist-btn.is-active,
+.mobile-wishlist-btn-list.is-active {
+  border-color: #c52424 !important;
+  color: #c52424 !important;
+  background: #fff5f5 !important;
+}
+.wishlist-btn.is-active i,
+.mobile-wishlist-btn.is-active i,
+.mobile-wishlist-btn-list.is-active i {
+  color: #c52424 !important;
+}
+/* 只隐藏爱心按钮里面或紧邻爱心按钮的圣诞帽，保留商品卡左上角的帽子 */
+.wishlist-btn .eb-santa-hat-badge,
+.mobile-wishlist-btn .eb-santa-hat-badge,
+.mobile-wishlist-btn-list .eb-santa-hat-badge,
+.product-image-wrapper .eb-santa-hat-badge {
+  display: none !important;
+}
+
+/* 确保爱心按钮始终在最上层可点击 */
+.wishlist-btn,
+.mobile-wishlist-btn,
+.mobile-wishlist-btn-list {
+  z-index: 20 !important;
+}
   .product-details-shop {
     padding: 12px;
   }
@@ -2836,8 +2863,64 @@ if (Astro.response) {
     div.textContent = text;
     return div.innerHTML;
   };
+const WISHLIST_KEY = 'ebbelle_wishlist';
 
+function getWishlist() {
+  try {
+    const raw = localStorage.getItem(WISHLIST_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function isInWishlist(productId) {
+  return getWishlist().some(item => String(item.id) === String(productId));
+}
+
+function toggleWishlistItem(product) {
+  let list = getWishlist();
+  const idx = list.findIndex(item => String(item.id) === String(product.id));
+  let added = false;
+
+  if (idx > -1) {
+    list.splice(idx, 1);
+  } else {
+    const imageUrl = product.images && product.images[0]
+      ? product.images[0].src
+      : 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=400&q=80';
+    list.unshift({
+      id: product.id,
+      slug: product.slug,
+      name: product.name,
+      price: product.price,
+      regular_price: product.regular_price || '',
+      image: imageUrl,
+      material: getProductMaterialText(product),
+      addedAt: Date.now()
+    });
+    added = true;
+  }
+
+  localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+  window.dispatchEvent(new CustomEvent('wishlistUpdated', { detail: { list } }));
+  return added;
+}
+
+function syncWishlistButtonsUI() {
+  const savedIds = new Set(getWishlist().map(item => String(item.id)));
+  document.querySelectorAll('.wishlist-btn, .mobile-wishlist-btn, .mobile-wishlist-btn-list').forEach(btn => {
+    const active = savedIds.has(String(btn.dataset.productId));
+    btn.classList.toggle('is-active', active);
+    const icon = btn.querySelector('i');
+    if (icon) {
+      icon.className = active ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+    }
+  });
+}
   function renderProductCard(product, isMobile, layout = 'grid') {
+    const wishActive = isInWishlist(product.id);
+const wishIconClass = wishActive ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
     const hasDiscount = product.regular_price && product.price && parseFloat(product.regular_price) > parseFloat(product.price);
     const discountPercent = hasDiscount
       ? Math.round(((parseFloat(product.regular_price) - parseFloat(product.price)) / parseFloat(product.regular_price)) * 100)
@@ -2861,9 +2944,9 @@ if (Astro.response) {
             <div class="card-list-content">
               <div class="card-list-header">
                 <h3 class="card-list-title">${productName}</h3>
-                <button class="mobile-wishlist-btn-list" onclick="event.preventDefault();" type="button">
-                  <i class="fa-regular fa-heart"></i>
-                </button>
+                <button class="mobile-wishlist-btn-list ${wishActive ? 'is-active' : ''}" data-product-id="${product.id}" type="button" aria-label="Toggle wishlist">
+  <i class="${wishIconClass}"></i>
+</button>
               </div>
               <div class="card-list-price">
                 <span class="list-price-current">${formatPrice(parseFloat(product.price))}</span>
@@ -2896,9 +2979,9 @@ if (Astro.response) {
           <a href="${addLocalePrefix(`/product/${productSlug}`)}">
             <div class="mobile-product-image">
               ${hasDiscount ? `<span class="mobile-badge new">-${discountPercent}%</span>` : ''}
-              <button class="mobile-wishlist-btn" onclick="event.preventDefault();" type="button">
-                <i class="fa-regular fa-heart"></i>
-              </button>
+              <button class="mobile-wishlist-btn ${wishActive ? 'is-active' : ''}" data-product-id="${product.id}" type="button" aria-label="Toggle wishlist">
+  <i class="${wishIconClass}"></i>
+</button>
               <img src="${imageUrl}" alt="${productName}" loading="lazy"/>
             </div>
             <div class="mobile-product-info">
@@ -2925,9 +3008,9 @@ if (Astro.response) {
           <a href="${addLocalePrefix(`/product/${productSlug}`)}">
             <div class="product-image-wrapper">
               ${hasDiscount ? `<span class="product-badge new">-${discountPercent}%</span>` : ''}
-              <button class="wishlist-btn" onclick="event.preventDefault();" type="button">
-                <i class="fa-regular fa-heart"></i>
-              </button>
+              <button class="wishlist-btn ${wishActive ? 'is-active' : ''}" data-product-id="${product.id}" type="button" aria-label="Toggle wishlist">
+  <i class="${wishIconClass}"></i>
+</button>
               <img src="${imageUrl}" alt="${productName}" loading="lazy"/>
             </div>
             <div class="product-details-shop">
@@ -2968,7 +3051,7 @@ if (Astro.response) {
       mobileGrid.innerHTML = products.map(p => renderProductCard(p, true, currentLayout)).join('');
     }
 
-    if (!gridListenersBound) {
+   if (!gridListenersBound) {
       gridListenersBound = true;
       desktopGrid?.addEventListener('click', function(e) {
         const addBtn = e.target.closest('.add-to-cart-btn');
@@ -2979,6 +3062,19 @@ if (Astro.response) {
             const product = JSON.parse(addBtn.dataset.product);
             openQuickOrderWithData(product);
           } catch (error) {}
+          return;
+        }
+        const wishBtn = e.target.closest('.wishlist-btn, .mobile-wishlist-btn, .mobile-wishlist-btn-list');
+        if (wishBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          const pid = wishBtn.dataset.productId;
+          const prod = (window.currentProducts || []).find(p => String(p.id) === String(pid));
+          if (prod) {
+            toggleWishlistItem(prod);
+            syncWishlistButtonsUI();
+          }
+          return;
         }
       });
 
@@ -2991,6 +3087,19 @@ if (Astro.response) {
             const product = JSON.parse(addBtn.dataset.product);
             openQuickOrderWithData(product);
           } catch (error) {}
+          return;
+        }
+        const wishBtn = e.target.closest('.wishlist-btn, .mobile-wishlist-btn, .mobile-wishlist-btn-list');
+        if (wishBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          const pid = wishBtn.dataset.productId;
+          const prod = (window.currentProducts || []).find(p => String(p.id) === String(pid));
+          if (prod) {
+            toggleWishlistItem(prod);
+            syncWishlistButtonsUI();
+          }
+          return;
         }
       });
     }
