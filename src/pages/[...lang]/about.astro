@@ -1,0 +1,1201 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import CartDrawer from '../../components/CartDrawer.astro';
+import AuthModal from '../../components/AuthModal.astro';
+
+const storeUrl = (import.meta.env.WC_STORE_URL || 'https://api.ebbellejewelry.com').replace(/\/$/, '');
+
+function placeholder(label, ratio) {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">' +
+    '<rect width="100%" height="100%" fill="#F2EFE9"/>' +
+    '<text x="50%" y="48%" text-anchor="middle" fill="#8C837A" font-family="sans-serif" font-size="22">' +
+    label +
+    '</text>' +
+    '<text x="50%" y="55%" text-anchor="middle" fill="#B5ABA0" font-family="sans-serif" font-size="16">' +
+    (ratio || '1:1') +
+    '</text>' +
+    '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+---
+
+<Layout title="About E.B.belle — Jewelry Brand & Custom OEM/ODM Craftsmanship">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Lato:wght@300;400;700&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+  <script is:inline src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script is:inline id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      corePlugins: {
+        preflight: false,
+      },
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#231B16',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#382F29',
+            'on-primary-container': '#FAF7F2',
+            'secondary': '#635D5A',
+            'on-secondary': '#FFFFFF',
+            'secondary-container': '#EAE1DC',
+            'on-secondary-container': '#342F2D',
+            'accent': '#BFA37E',
+            'on-accent': '#231B16',
+            'background': '#FFFFFF',
+            'on-background': '#1D1B1B',
+            'surface': '#FFFFFF',
+            'surface-ivory': '#F8F6F1',
+            'surface-container-lowest': '#FFFFFF',
+            'surface-container-low': '#FFFFFF',
+            'surface-container': '#FFFFFF',
+            'surface-container-high': '#F7F5F2',
+            'on-surface': '#1D1B1B',
+            'on-surface-variant': '#4E4540',
+            'outline': '#7F756F',
+            'outline-variant': '#D1C4BD',
+            'error': '#BA1A1A',
+            'on-error': '#FFFFFF',
+            'shadow': '#000000',
+            'scrim': '#000000',
+          },
+          borderRadius: {
+            'none': '0px',
+            'xs': '2px',
+            'sm': '4px',
+            'DEFAULT': '6px',
+            'md': '8px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'section-sm': '48px',
+            'section-md': '72px',
+            'section-lg': '96px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"Cormorant Garamond"', 'sans-serif'],
+            'headline': ['"Cormorant Garamond"', 'sans-serif'],
+            'title': ['"Lato"', 'sans-serif'],
+            'body': ['"Lato"', 'sans-serif'],
+            'label': ['"Lato"', 'sans-serif'],
+            'mono': ['"Source Code Pro"', 'monospace'],
+          },
+          fontSize: {
+            'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-0.5px', fontWeight: '500' }],
+            'display-xl-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '500' }],
+            'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.25px', fontWeight: '500' }],
+            'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.2px', fontWeight: '500' }],
+            'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '0px', fontWeight: '500' }],
+            'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '500' }],
+            'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+            'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+            'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+            'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '700' }],
+            'body-lg': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0.1px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '1.4px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '1.6px', fontWeight: '700' }],
+            'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+          },
+          transitionDuration: {
+            'state-change': '180ms',
+            'image-hover': '500ms',
+            'surface-enter': '300ms',
+          },
+          transitionDelay: {
+            'state-change': '0ms',
+            'image-hover': '0ms',
+            'surface-enter': '0ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+            'image-hover': 'cubic-bezier(0.22, 1, 0.36, 1)',
+            'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- 沿用项目原有的 Header -->
+  <Header />
+
+  <main id="about-demo-scope" class="flex-1 bg-surface text-on-surface font-body antialiased">
+
+    <!-- 2. HERO SECTION — ABOUT E.B.belle -->
+    <section class="relative bg-surface text-on-surface border-b border-outline-variant overflow-hidden">
+      <div class="relative max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl py-section-sm lg:py-section-lg grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
+        <div class="col-span-12 lg:col-span-6 z-10 flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Official Brand &amp; Atelier
+          </span>
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" class="font-display text-display-xl-mobile lg:text-display-xl text-on-surface text-balance">
+            ABOUT E.B.belle
+          </h1>
+          <p class="font-headline text-headline-sm lg:text-headline-md text-on-surface text-balance">
+            A Jewelry Brand Built on Creativity, Craftsmanship &amp; Unique.
+          </p>
+          <p class="font-body text-body-md lg:text-body-lg text-on-surface-variant max-w-prose text-pretty">
+            We create fine jewelry for the modern woman who values individuality, craftsmanship, and timeless style. We design pieces that balance elegance with everyday wearability, using quality materials and thoughtful details to bring meaning to everyday moments. Jewelry, at its best, should feel personal, effortless, and beautifully made.
+          </p>
+          <div class="flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center gap-gutter-sm lg:gap-gutter-md pt-gutter-sm">
+            <a href="#custom-inquiry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full lg:w-auto inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg lg:px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Start Your Custom Project</span>
+            </a>
+            <a href="#story" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full lg:w-auto inline-flex items-center justify-center bg-transparent text-primary border border-primary px-gutter-lg lg:px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Explore Our Story</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-6">
+          <div class="overflow-hidden rounded-xs bg-surface">
+            <img src={placeholder('image_1', '1:1')}" alt="18K gold-plated and sterling silver rings arranged on warm travertine stone beside brass calipers and hand-drawn jewelry sketches" class="w-full h-72 lg:h-[520px] object-cover transition-transform duration-image-hover ease-image-hover hover:scale-105" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. OUR STORY — THE BRAND BEHIND THE JEWELRY -->
+    <section id="story" class="py-section-sm lg:py-section-lg bg-surface border-b border-outline-variant lg:border-b-0">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
+        <div class="col-span-12 lg:col-span-6">
+          <div class="overflow-hidden rounded-xs bg-surface-container-low">
+            <img src={placeholder('image_2', '1:1')}" alt="Woman in an ivory silk blouse wearing layered minimalist 18K gold necklaces and delicate hoop earrings" class="w-full h-80 lg:h-[540px] object-cover transition-transform duration-image-hover ease-image-hover hover:scale-105" />
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-6 lg:pl-gutter-xl flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Our Story
+          </span>
+          <h2 data-component-id="typography-headline" data-component-type="typography" data-component-variant="headline" class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+            Making Every Detail Meaningful.
+          </h2>
+          <div class="w-12 h-px bg-accent"></div>
+          <p class="font-body text-body-md lg:text-body-lg text-on-surface-variant text-pretty">
+            E.B.belle was created around a simple belief: beautiful jewelry should combine personal expression, thoughtful design and lasting quality.
+          </p>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">
+            Inspired by modern lifestyles, timeless aesthetics and the beauty of everyday moments, we create jewelry that allows people to express their individuality with confidence.
+          </p>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">
+            From carefully developed collections to personalized jewelry creations, we believe every piece should carry meaning, character and attention to detail.
+          </p>
+
+          <div class="pt-gutter-md grid grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-center border-t border-outline-variant">
+            <div class="col-span-5 overflow-hidden rounded-xs">
+              <img src={placeholder('image_3', '4:3')}" alt="Jewelry designer sketching a ring silhouette on cream paper next to finished gold rings" class="w-full h-28 lg:h-36 object-cover" />
+            </div>
+            <div class="col-span-7 flex flex-col gap-gutter-xs">
+              <span class="font-headline text-headline-sm text-on-surface">From Sketch to Keepsake</span>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Every silhouette begins with hand-drawn proportions, balanced weight, and skin-friendly finishing meant for daily wear.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. OUR PHILOSOPHY — WHAT WE BELIEVE -->
+    <section class="py-section-sm lg:py-section-lg bg-surface-container-low border-b lg:border-y border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl">
+        <div class="grid grid-cols-12 gap-gutter-sm lg:gap-gutter-xl mb-gutter-lg lg:mb-section-sm items-end">
+          <div class="col-span-12 lg:col-span-6 flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+              Our Philosophy
+            </span>
+            <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+              What We Believe
+            </h2>
+          </div>
+          <div class="col-span-12 lg:col-span-6">
+            <p class="font-body text-body-md text-on-surface-variant max-w-prose text-pretty">
+              Four quiet principles guide every collection we release and every custom partnership we build.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 divide-outline-variant border-y lg:border-b-0 lg:border-t border-outline-variant lg:gap-gutter-xl lg:pt-gutter-xl">
+          <article class="py-gutter-md lg:py-0 flex flex-col gap-gutter-xs lg:gap-gutter-sm lg:pr-gutter-md">
+            <div class="flex lg:flex-col items-center lg:items-start gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface-variant tabular-nums">01</span>
+              <h3 class="font-headline text-headline-sm text-on-surface">Thoughtful Design</h3>
+            </div>
+            <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+              Modern aesthetics inspired by everyday life, individuality and timeless elegance.
+            </p>
+          </article>
+
+          <article class="py-gutter-md lg:py-0 flex flex-col gap-gutter-xs lg:gap-gutter-sm lg:pr-gutter-md">
+            <div class="flex lg:flex-col items-center lg:items-start gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface-variant tabular-nums">02</span>
+              <h3 class="font-headline text-headline-sm text-on-surface">Quality Materials</h3>
+            </div>
+            <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+              Carefully selected materials and reliable craftsmanship are at the heart of every creation.
+            </p>
+          </article>
+
+          <article class="py-gutter-md lg:py-0 flex flex-col gap-gutter-xs lg:gap-gutter-sm lg:pr-gutter-md">
+            <div class="flex lg:flex-col items-center lg:items-start gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface-variant tabular-nums">03</span>
+              <h3 class="font-headline text-headline-sm text-on-surface">Attention to Detail</h3>
+            </div>
+            <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+              Every finish, texture and detail matters, from initial design to final inspection.
+            </p>
+          </article>
+
+          <article class="py-gutter-md lg:py-0 flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+            <div class="flex lg:flex-col items-center lg:items-start gap-gutter-sm">
+              <span class="font-mono text-mono-md text-on-surface-variant tabular-nums">04</span>
+              <h3 class="font-headline text-headline-sm text-on-surface">Creative Freedom</h3>
+            </div>
+            <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+              We believe every brand and individual should have the freedom to create jewelry that reflects their own identity.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. OUR JEWELRY — MATERIALS & CRAFTSMANSHIP -->
+    <section id="materials" class="py-section-sm lg:py-section-lg bg-surface border-b lg:border-b-0 border-outline-variant">
+      <div id="collections" class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
+        <div class="col-span-12 lg:col-span-6 flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Crafted with Quality in Mind
+          </span>
+          <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+            Designed to Be Worn, Made to Be Loved.
+          </h2>
+          <p class="font-body text-body-md text-on-surface-variant max-w-prose text-pretty">
+            Every piece is engineered for comfort, lasting luster, and daily confidence—combining skin-friendly metals with refined surface finishes.
+          </p>
+
+          <!-- 移动端图片位置 -->
+          <div class="block lg:hidden overflow-hidden rounded-xs bg-surface-container-low">
+            <img src={placeholder('image_4', '1:1')}" alt="Macro view of waterproof 316L stainless steel and 18K gold PVD plated rings, chain bracelets, and sculpted earrings on cream travertine" class="w-full h-72 object-cover" />
+          </div>
+
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-xl gap-y-gutter-sm lg:gap-y-gutter-md border-t border-outline-variant pt-gutter-md lg:pt-gutter-lg list-none m-0 p-0">
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">verified</span>
+              <span>316L Stainless Steel</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">verified</span>
+              <span>18K Gold PVD Vacuum Plating</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">verified</span>
+              <span>Silver Plating &amp; S925 Silver Options</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">verified</span>
+              <span>Different Surface Finishing Techniques</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">water_drop</span>
+              <span>Waterproof Jewelry Options</span>
+            </li>
+            <li class="flex items-center gap-gutter-sm font-body text-body-md text-on-surface">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">spa</span>
+              <span>Hypoallergenic Material Options</span>
+            </li>
+          </ul>
+
+          <div class="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase text-on-surface-variant">Product Categories</span>
+            <div class="flex flex-wrap gap-gutter-xs lg:gap-gutter-sm">
+              <span class="px-gutter-md py-gutter-xs bg-surface-container-low border border-outline-variant rounded-full font-body text-body-sm text-on-surface">Rings</span>
+              <span class="px-gutter-md py-gutter-xs bg-surface-container-low border border-outline-variant rounded-full font-body text-body-sm text-on-surface">Earrings</span>
+              <span class="px-gutter-md py-gutter-xs bg-surface-container-low border border-outline-variant rounded-full font-body text-body-sm text-on-surface">Necklaces</span>
+              <span class="px-gutter-md py-gutter-xs bg-surface-container-low border border-outline-variant rounded-full font-body text-body-sm text-on-surface">Bracelets</span>
+              <span class="px-gutter-md py-gutter-xs bg-surface-container-low border border-outline-variant rounded-full font-body text-body-sm text-on-surface">Anklets &amp; More</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 桌面端图片位置 -->
+        <div class="hidden lg:block lg:col-span-6">
+          <div class="overflow-hidden rounded-xs bg-surface-container-low">
+            <img src={placeholder('image_4', '1:1')}" alt="Macro view of waterproof 316L stainless steel and 18K gold PVD plated rings, chain bracelets, and sculpted earrings on cream travertine" class="w-full h-[500px] object-cover transition-transform duration-image-hover ease-image-hover hover:scale-105" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CUSTOM JEWELRY — OUR CORE BUSINESS -->
+    <section id="custom-jewelry" class="py-section-sm lg:py-section-lg bg-surface-container border-b lg:border-y border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+        <div class="col-span-12 lg:col-span-5 lg:sticky lg:top-28 flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Custom Jewelry by E.B.belle
+          </span>
+          <h2 class="font-display text-display-xl-mobile lg:text-display-xl text-on-surface text-balance">
+            Your Vision. Our Craftsmanship.
+          </h2>
+          <p class="font-body text-body-md lg:text-body-lg text-on-surface-variant text-pretty">
+            From an initial idea or hand-drawn sketch to a finished jewelry collection, E.B.belle helps transform creative concepts into beautifully crafted jewelry.
+          </p>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">
+            Whether you are building your own jewelry brand, developing a private-label collection or creating a unique design, our team provides professional support throughout the entire process.
+          </p>
+          <div class="hidden lg:block pt-gutter-sm">
+            <a href="#custom-inquiry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center bg-primary text-on-primary px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Start Your Custom Project</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-7 flex flex-col gap-gutter-lg lg:gap-gutter-xl">
+          <div class="overflow-hidden rounded-xs bg-surface-container-low">
+            <img src={placeholder('image_5', '3:2')}" alt="Jeweler workbench with precision tools, 3D resin ring prototype, and finished 18K gold-plated pendant on beige linen" class="w-full h-64 lg:h-[420px] object-cover transition-transform duration-image-hover ease-image-hover hover:scale-105" />
+          </div>
+
+          <div class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant bg-surface-container-lowest lg:px-gutter-xl">
+            <div class="py-gutter-md lg:py-gutter-lg grid grid-cols-12 gap-gutter-xs lg:gap-gutter-md items-baseline">
+              <h3 class="col-span-12 sm:col-span-5 font-headline text-headline-sm text-on-surface">OEM Jewelry Manufacturing</h3>
+              <p class="col-span-12 sm:col-span-7 font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Bring your existing designs to life with professional manufacturing support.
+              </p>
+            </div>
+            <div class="py-gutter-md lg:py-gutter-lg grid grid-cols-12 gap-gutter-xs lg:gap-gutter-md items-baseline">
+              <h3 class="col-span-12 sm:col-span-5 font-headline text-headline-sm text-on-surface">ODM Jewelry Development</h3>
+              <p class="col-span-12 sm:col-span-7 font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Work with our team to develop new jewelry designs and exclusive collections.
+              </p>
+            </div>
+            <div class="py-gutter-md lg:py-gutter-lg grid grid-cols-12 gap-gutter-xs lg:gap-gutter-md items-baseline">
+              <h3 class="col-span-12 sm:col-span-5 font-headline text-headline-sm text-on-surface">Private Label Customization</h3>
+              <p class="col-span-12 sm:col-span-7 font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Personalize your jewelry with custom logos, branded tags and packaging options.
+              </p>
+            </div>
+            <div class="py-gutter-md lg:py-gutter-lg grid grid-cols-12 gap-gutter-xs lg:gap-gutter-md items-baseline">
+              <h3 class="col-span-12 sm:col-span-5 font-headline text-headline-sm text-on-surface">Material &amp; Finish Customization</h3>
+              <p class="col-span-12 sm:col-span-7 font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Explore different materials, plating colors, textures and surface finishes.
+              </p>
+            </div>
+            <div class="py-gutter-md lg:py-gutter-lg grid grid-cols-12 gap-gutter-xs lg:gap-gutter-md items-baseline">
+              <h3 class="col-span-12 sm:col-span-5 font-headline text-headline-sm text-on-surface">Product Development</h3>
+              <p class="col-span-12 sm:col-span-7 font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                From sketches and 3D modeling to sampling and production.
+              </p>
+            </div>
+          </div>
+
+          <a href="#custom-inquiry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="lg:hidden w-full inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container no-underline">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Start Your Custom Project</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. INSIDE OUR CRAFTSMANSHIP — MANUFACTURING CAPABILITIES -->
+    <section class="py-section-sm lg:py-section-lg bg-surface border-b lg:border-b-0 border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl flex flex-col gap-gutter-lg lg:gap-gutter-xl">
+        <div class="grid grid-cols-12 gap-gutter-sm lg:gap-gutter-xl items-end">
+          <div class="col-span-12 lg:col-span-6 flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+              Behind Every Creation
+            </span>
+            <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+              From Ideas to Finished Jewelry.
+            </h2>
+          </div>
+          <div class="col-span-12 lg:col-span-6">
+            <p class="font-body text-body-md text-on-surface-variant max-w-prose text-pretty">
+              Our studio integrates design engineering, precision tooling, plating, and quality inspection under one roof—giving your brand clarity at every stage.
+            </p>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-xs bg-surface-container-low">
+          <img src={placeholder('image_6', '21:9 / 4:3')}" alt="Skilled craftspeople inspecting and hand-finishing delicate gold and silver jewelry pieces under warm workshop lighting" class="w-full h-64 lg:h-[440px] object-cover" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-gutter-xl gap-y-gutter-md lg:gap-y-gutter-lg pt-gutter-md border-t border-outline-variant">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">In-house factory capabilities</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Dedicated production teams and integrated tooling.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Professional jewelry design support</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Collaborative refinement from concept to technical spec.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">3D modeling &amp; mold development</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Accurate CAD proportions before casting or stamping.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Material selection &amp; plating</span>
+            <span class="font-body text-body-sm text-on-surface-variant">316L stainless steel, S925 silver, and 18K PVD finishes.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Surface finishing &amp; polishing</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Mirror, brushed satin, hammered, and custom textures.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Strict quality control</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Piece-by-piece inspection for clasps, stones, and plating.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Production progress tracking</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Transparent milestones from sampling through batch completion.</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-title text-title-md text-on-surface">Packaging &amp; shipping support</span>
+            <span class="font-body text-body-sm text-on-surface-variant">Custom branded pouches, boxes, and global logistics.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. OUR CUSTOMIZATION PROCESS -->
+    <section id="process" class="py-section-sm lg:py-section-lg bg-surface-container-low border-b lg:border-y border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl flex flex-col gap-gutter-lg lg:gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Our Customization Process
+          </span>
+          <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+            How We Bring Your Ideas to Life
+          </h2>
+        </div>
+
+        <div class="relative lg:pt-gutter-md">
+          <div class="hidden lg:block absolute top-8 left-0 right-0 h-px bg-outline-variant" aria-hidden="true"></div>
+          <ol class="flex flex-col lg:grid lg:grid-cols-6 gap-gutter-lg lg:gap-gutter-xl border-l lg:border-l-0 border-outline-variant pl-gutter-lg lg:pl-0 ml-gutter-sm lg:ml-0 list-none m-0">
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">01</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Share Your Ideas</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Send us your sketches, reference images or product concepts.
+              </p>
+            </li>
+
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">02</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Design &amp; 3D Modeling</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Our team helps develop and refine your design.
+              </p>
+            </li>
+
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">03</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Sampling</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Create samples to review materials, structure and finishing.
+              </p>
+            </li>
+
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">04</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Design Approval</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Confirm every detail before mass production.
+              </p>
+            </li>
+
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">05</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Production</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Manufacture your jewelry with professional quality control.
+              </p>
+            </li>
+
+            <li class="relative flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+              <div class="w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center -ml-10 lg:ml-0 mb-gutter-xs lg:mb-0 z-10">
+                <span class="font-mono text-mono-md text-on-surface tabular-nums">06</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-on-surface lg:pt-gutter-xs">Final Inspection &amp; Delivery</h3>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Inspect finished products and arrange shipping.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. WHY PARTNER WITH E.B.belle? -->
+    <section class="py-section-sm lg:py-section-lg bg-surface-ivory border-b lg:border-b-0 border-t border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+        <div class="col-span-12 lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Why Partner With E.B.belle?
+          </span>
+          <h2 class="font-display text-display-lg-mobile sm:text-display-lg text-on-surface text-balance">
+            A Partner for Your Jewelry Business
+          </h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">
+            We combine direct manufacturing reliability with brand-conscious design support—helping growing labels and established retailers scale with confidence.
+          </p>
+
+          <!-- Verified Business Statistics -->
+          <div class="grid grid-cols-3 gap-gutter-sm lg:gap-gutter-md pt-gutter-md lg:pt-gutter-lg border-t border-outline-variant">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-display text-headline-lg-mobile sm:text-headline-lg text-on-surface tabular-nums" data-stat="skus">5,000+</span>
+              <span class="font-body text-body-sm text-on-surface-variant">SKUs Developed</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-display text-headline-lg-mobile sm:text-headline-lg text-on-surface tabular-nums" data-stat="years">10+</span>
+              <span class="font-body text-body-sm text-on-surface-variant">Years of Expertise</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-display text-headline-lg-mobile sm:text-headline-lg text-on-surface tabular-nums" data-stat="partners">200+</span>
+              <span class="font-body text-body-sm text-on-surface-variant">Brand Partners</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-8 lg:pl-gutter-lg">
+          <div class="grid grid-cols-1 md:grid-cols-2 border-t border-outline-variant">
+            <!-- 01 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant md:border-r transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">01</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">DIRECT ATELIER</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">precision_manufacturing</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  In-house Manufacturing Support
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Direct workshop control across casting, stone setting, and hand-polishing for consistent quality and reliable lead times.
+                </p>
+              </div>
+            </article>
+
+            <!-- 02 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">02</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">END-TO-END</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">layers</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  One-stop OEM &amp; ODM Solutions
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Seamless execution from initial concept sketches through prototyping, bulk production, and custom-branded packaging.
+                </p>
+              </div>
+            </article>
+
+            <!-- 03 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant md:border-r transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">03</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">CONCEPT TO CAD</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">draw</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  Professional Design and Development
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Dedicated jewelry designers and CAD engineers translating mood boards and reference briefs into production-ready 3D models.
+                </p>
+              </div>
+            </article>
+
+            <!-- 04 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">04</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">316L &amp; S925</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">diamond</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  Multiple Jewelry Materials and Finishing Options
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Versatile capabilities across 316L stainless steel, 925 sterling silver, brass, PVD gold plating, and bespoke surface finishes.
+                </p>
+              </div>
+            </article>
+
+            <!-- 05 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant md:border-r transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">05</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">LAB VERIFIED</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">verified</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  Quality Inspection and Material Testing Support
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Multi-stage inspection protocols, plating thickness verification, and material compliance testing prior to dispatch.
+                </p>
+              </div>
+            </article>
+
+            <!-- 06 -->
+            <article class="group py-gutter-lg lg:p-gutter-xl border-b border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-md text-on-surface-variant">06</span>
+                  <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                  <span class="font-label text-label-sm uppercase text-on-surface-variant">GLOBAL SCALE</span>
+                </div>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">local_shipping</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm">
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  Wholesale and Dropshipping Services
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Flexible fulfillment models supporting bulk retail restocks and direct-to-customer brand logistics worldwide.
+                </p>
+              </div>
+            </article>
+
+            <!-- 07 (Full-width feature row) -->
+            <article class="group py-gutter-lg lg:p-gutter-xl md:col-span-2 border-b border-outline-variant transition-colors duration-state-change ease-state-change hover:bg-surface flex flex-col md:flex-row md:items-center justify-between gap-gutter-md lg:gap-gutter-lg">
+              <div class="flex flex-col gap-gutter-xs lg:gap-gutter-sm max-w-2xl">
+                <div class="flex items-center justify-between md:justify-start gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="font-mono text-mono-md text-on-surface-variant">07</span>
+                    <span class="w-4 h-px bg-accent" aria-hidden="true"></span>
+                    <span class="font-label text-label-sm uppercase text-on-surface-variant">TAILORED MOQ</span>
+                  </div>
+                  <span class="material-symbols-outlined text-title-lg text-on-surface-variant md:hidden" aria-hidden="true">tune</span>
+                </div>
+                <h3 class="font-headline text-headline-sm text-on-surface">
+                  Flexible Customization Solutions
+                </h3>
+                <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+                  Adaptable order quantities, custom hallmark engraving, and tailored collection development structured around your brand&#39;s growth stage.
+                </p>
+              </div>
+              <div class="hidden md:flex items-center justify-end gap-gutter-md shrink-0">
+                <span class="font-label text-label-sm uppercase text-on-surface-variant">Bespoke Scaling</span>
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant transition-transform duration-state-change ease-state-change group-hover:text-on-surface group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">tune</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. WHO WE WORK WITH -->
+    <section class="py-section-sm lg:py-section-lg bg-surface-container-low border-b lg:border-b-0 border-t border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-center">
+        <div class="col-span-12 lg:col-span-6">
+          <div class="overflow-hidden rounded-xs bg-surface-container">
+            <img src={placeholder('image_7', '4:3')}" alt="Minimalist luxury jewelry boutique presentation with cream linen trays holding rings, anklets, and necklaces" class="w-full h-64 lg:h-[440px] object-cover transition-transform duration-image-hover ease-image-hover hover:scale-105" />
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-6 lg:pl-gutter-xl flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Who We Work With
+          </span>
+          <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+            Created for Brands with a Vision.
+          </h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">
+            Whether you are launching your first signature capsule or expanding an international retail catalog, our cooperation models adapt to your stage of growth.
+          </p>
+          <div class="grid grid-cols-2 gap-x-gutter-lg lg:gap-x-gutter-xl gap-y-gutter-sm lg:gap-y-gutter-md pt-gutter-md border-t border-outline-variant">
+            <div class="font-headline text-headline-sm text-on-surface">Jewelry Brands</div>
+            <div class="font-headline text-headline-sm text-on-surface">Online Retailers</div>
+            <div class="font-headline text-headline-sm text-on-surface">Boutique Owners</div>
+            <div class="font-headline text-headline-sm text-on-surface">Wholesale Buyers</div>
+            <div class="font-headline text-headline-sm text-on-surface">E-commerce Sellers</div>
+            <div class="font-headline text-headline-sm text-on-surface">Dropshipping Businesses</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. FINAL CTA — LET'S CREATE TOGETHER -->
+    <section id="custom-inquiry" class="py-section-sm lg:py-section-lg bg-surface border-b lg:border-b-0 border-t border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+        <div class="col-span-12 lg:col-span-5 flex flex-col gap-gutter-md lg:gap-gutter-lg">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+            Let&#39;s Create Together
+          </span>
+          <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+            Have an Idea? Let&#39;s Bring It to Life.
+          </h2>
+          <p class="font-body text-body-md lg:text-body-lg text-on-surface-variant text-pretty">
+            Whether you have a complete jewelry design or just the beginning of an idea, our team is ready to help you create something unique.
+          </p>
+
+          <div class="flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center gap-gutter-sm lg:gap-gutter-md pt-gutter-xs">
+            <a href="#inquiry-form" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full lg:w-auto inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg lg:px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Start Your Custom Project</span>
+            </a>
+            <a href="mailto:sales01@ebbellejewelry.com" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full lg:w-auto inline-flex items-center justify-center bg-transparent text-primary border border-primary px-gutter-lg lg:px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Contact Our Team</span>
+            </a>
+          </div>
+
+          <div class="mt-gutter-sm lg:mt-gutter-lg pt-gutter-md lg:pt-gutter-lg border-t border-outline-variant flex flex-col gap-gutter-sm lg:gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">mail</span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-sm uppercase text-on-surface-variant">Email</span>
+                <a href="mailto:sales01@ebbellejewelry.com" class="font-body text-body-md text-on-surface hover:underline">sales01@ebbellejewelry.com</a>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">chat</span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-sm uppercase text-on-surface-variant">WhatsApp</span>
+                <span class="font-body text-body-md text-on-surface tabular-nums">+86 180 7238 7577</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Conversion-Focused Custom Jewelry Inquiry Form -->
+        <div class="col-span-12 lg:col-span-7 bg-surface-container-low border border-outline-variant rounded-xs p-gutter-lg lg:p-gutter-xl">
+          <form
+            id="inquiry-form"
+            data-api-url={`${storeUrl}/wp-json/ebbelle/v1/contact`}
+            class="flex flex-col gap-gutter-md lg:gap-gutter-lg"
+          >
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md lg:gap-gutter-lg">
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Name</span>
+                <input type="text" name="name" required placeholder="Your full name" class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change" />
+              </label>
+
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Email</span>
+                <div class="relative flex items-center">
+                  <span aria-hidden="true" class="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3 pointer-events-none">mail</span>
+                  <input type="email" name="email" required placeholder="you@brand.com" inputmode="email" class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm pl-10 pr-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change" />
+                </div>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md lg:gap-gutter-lg">
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Company / Brand Name</span>
+                <input type="text" name="company" placeholder="Your jewelry brand or boutique" class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change" />
+              </label>
+
+              <label data-component-id="select-native" data-component-type="select" data-component-variant="native" class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Jewelry Category</span>
+                <select name="category" class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change">
+                  <option value="" disabled selected>Select category</option>
+                  <option value="rings">Rings</option>
+                  <option value="earrings">Earrings</option>
+                  <option value="necklaces">Necklaces</option>
+                  <option value="bracelets">Bracelets</option>
+                  <option value="anklets">Anklets</option>
+                  <option value="full-collection">Full Custom Collection (OEM / ODM)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md lg:gap-gutter-lg">
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Estimated Quantity</span>
+                <input type="text" name="quantity" placeholder="e.g., 100 pcs per style" class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change" />
+              </label>
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Reference File Upload</span>
+                <div class="flex items-center justify-between gap-gutter-sm bg-surface-container-lowest border border-dashed border-outline-variant rounded-sm px-gutter-md py-gutter-sm cursor-pointer hover:border-primary transition-colors duration-state-change">
+                  <span id="upload-label" class="font-body text-body-sm text-on-surface-variant truncate">Upload sketch or inspiration (JPG, PDF · Max 5MB)</span>
+                  <span class="material-symbols-outlined text-title-md text-on-surface-variant shrink-0" aria-hidden="true">upload_file</span>
+                  <input id="reference-upload" name="reference_file" type="file" accept=".jpg,.jpeg,.pdf,image/jpeg,application/pdf" class="sr-only" />
+                </div>
+              </label>
+            </div>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-bold">Customization Requirements</span>
+              <textarea name="requirements" rows="4" placeholder="Share your material preference (316L stainless steel, S925 silver, 18K gold PVD), logo engraving, or packaging needs..." class="w-full bg-surface-container-lowest border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-state-change"></textarea>
+            </label>
+
+            <div class="flex flex-col-reverse lg:flex-row lg:flex-wrap items-center justify-between gap-gutter-sm lg:gap-gutter-md pt-gutter-xs">
+              <span class="font-body text-body-sm text-on-surface-variant text-center lg:text-left">Our team responds within 24 business hours.</span>
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" class="w-full lg:w-auto inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary px-gutter-lg lg:px-gutter-xl py-gutter-md rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary border-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Send Custom Inquiry</span>
+              </button>
+            </div>
+
+            <div id="inquiry-success" hidden class="p-gutter-md bg-surface-container-lowest border border-accent rounded-sm font-body text-body-md text-on-surface">
+              Thank you! Your custom jewelry inquiry has been sent to our team at sales01@ebbellejewelry.com. We will respond within 24 business hours.
+            </div>
+
+            <div id="inquiry-error" hidden class="p-gutter-md bg-surface-container-lowest border border-error rounded-sm font-body text-body-md text-error">
+              Submission failed. Please try again or email us directly at sales01@ebbellejewelry.com.
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12. FAQ & SUPPORT SECTION -->
+    <section id="faq" class="py-section-sm lg:py-section-lg bg-surface-container-low border-t border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-gutter-xl grid grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+        <div class="col-span-12 lg:col-span-4 lg:sticky lg:top-28 flex flex-col gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-on-surface-variant">
+              FAQ &amp; Support
+            </span>
+            <h2 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+              Frequently Asked Questions
+            </h2>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty">
+              Clear answers on minimum order quantities, NDA confidentiality, material testing, and fulfillment.
+            </p>
+          </div>
+
+          <!-- 桌面端支撑卡片（紧跟左侧） -->
+          <div class="hidden lg:flex bg-surface-container-lowest border border-outline-variant rounded-xs p-gutter-xl flex-col gap-gutter-md">
+            <span class="font-headline text-headline-sm text-on-surface">Direct Project Support</span>
+            <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+              Have a specific sketch, material request, or compliance question? Our OEM &amp; ODM team replies within 24 business hours.
+            </p>
+            <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-outline-variant font-body text-body-sm">
+              <a href="mailto:sales01@ebbellejewelry.com" class="text-on-surface hover:underline">sales01@ebbellejewelry.com</a>
+              <span class="text-on-surface-variant tabular-nums">WhatsApp: +86 180 7238 7577</span>
+            </div>
+            <a href="#custom-inquiry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg py-gutter-sm rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary no-underline">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Contact Support</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-8 divide-y divide-outline-variant border-y border-outline-variant bg-surface-container-lowest px-gutter-md lg:px-gutter-xl">
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-1" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">What is the minimum order quantity?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-1" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                For custom design, MOQ 100. If you'd like to change the color, MOQ 50.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-2" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">Do you accept confidential cooperation?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-2" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Yes we accept confidentiality agreement. But it should be based on a certain MOQ. We are sure we will not sell your designs but it may have this kind of things happen. If you do online business then the design is very easy to be copied — that is out of our control.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-3" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">Is the product quality environmentally friendly?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-3" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Our jewelries are made of stainless steel, with 18k gold plated, tarnish free and waterproof. All of them are all proceed with high polishing effect, with PVD gold plating.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-4" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">Can we do a dropshipping service?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-4" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                We provide professional photos including white background, product photos and model photos for you using. Also we can link your website to our shipping system. So once you have order we can ship at the first time to guarantee your customer satisfactory about shipping.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-5" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">Do you have a certificate and testing report?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-5" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                All products meet the international safety standards, like REACH Standard for EU customers and CA 65 standard for US customers. And also all of our products are made of 316L stainless steel which is premium stainless steel material than market. Customers will not have reaction about the metal. Also our products are durable, hypoallergenic and have a lustrous finish that resists tarnishing.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" aria-expanded="false" aria-controls="faq-panel-6" class="faq-trigger w-full py-gutter-md lg:py-gutter-lg flex items-center justify-between gap-gutter-md lg:gap-gutter-lg text-left transition-colors duration-state-change hover:text-primary bg-transparent border-0 cursor-pointer">
+              <span class="font-title text-title-md text-on-surface">How long is the after-sales guarantee period?</span>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant faq-icon shrink-0" aria-hidden="true">add</span>
+            </button>
+            <div id="faq-panel-6" hidden class="pb-gutter-md lg:pb-gutter-lg lg:pr-gutter-xl">
+              <p class="font-body text-body-sm lg:text-body-md text-on-surface-variant text-pretty">
+                Our after-sales warranty period is generally 6 months.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 移动端支撑卡片（位于 FAQ 列表下方） -->
+        <div class="col-span-12 lg:hidden bg-surface-container-lowest border border-outline-variant rounded-xs p-gutter-lg flex flex-col gap-gutter-md">
+          <span class="font-headline text-headline-sm text-on-surface">Direct Project Support</span>
+          <p class="font-body text-body-sm text-on-surface-variant text-pretty">
+            Have a specific sketch, material request, or compliance question? Our OEM &amp; ODM team replies within 24 business hours.
+          </p>
+          <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-outline-variant font-body text-body-sm">
+            <a href="mailto:sales01@ebbellejewelry.com" class="text-on-surface hover:underline">sales01@ebbellejewelry.com</a>
+            <span class="text-on-surface-variant tabular-nums">WhatsApp: +86 180 7238 7577</span>
+          </div>
+          <a href="#custom-inquiry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg py-gutter-sm rounded-xs uppercase tracking-widest transition-colors duration-state-change ease-state-change hover:bg-primary-container no-underline">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Contact Support</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 沿用项目原有的 Footer -->
+  <Footer />
+  <CartDrawer />
+  <AuthModal />
+</Layout>
+
+<style is:global>
+  :where(#about-demo-scope) *,
+  :where(#about-demo-scope) *::before,
+  :where(#about-demo-scope) *::after {
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 0;
+  }
+  #about-demo-scope img {
+    display: block;
+    max-width: 100%;
+  }
+  #about-demo-scope .material-symbols-outlined,
+  #about-demo-scope .material-symbols-rounded,
+  #about-demo-scope .material-symbols-sharp,
+  #about-demo-scope .material-icons {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+  }
+  #about-demo-scope [hidden] {
+    display: none !important;
+  }
+  #about-demo-scope h1,
+  #about-demo-scope h2,
+  #about-demo-scope h3,
+  #about-demo-scope p,
+  #about-demo-scope ul,
+  #about-demo-scope ol {
+    margin: 0;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var uploadInput = document.getElementById('reference-upload');
+    var uploadLabel = document.getElementById('upload-label');
+    var MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    var ALLOWED_MIMES = ['image/jpeg', 'application/pdf'];
+    var ALLOWED_EXTS = /\.(jpe?g|pdf)$/i;
+    var defaultUploadText = 'Upload sketch or inspiration (JPG, PDF · Max 5MB)';
+
+    function showError(msg) {
+      var errorBox = document.getElementById('inquiry-error');
+      var successBox = document.getElementById('inquiry-success');
+      if (successBox) successBox.hidden = true;
+      if (errorBox) {
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      }
+    }
+
+    if (uploadInput && uploadLabel) {
+      uploadInput.addEventListener('change', function () {
+        var file = uploadInput.files && uploadInput.files[0];
+        if (!file) {
+          uploadLabel.textContent = defaultUploadText;
+          return;
+        }
+        if (!ALLOWED_EXTS.test(file.name) || (file.type && ALLOWED_MIMES.indexOf(file.type) === -1)) {
+          showError('Only JPG and PDF files are allowed.');
+          uploadInput.value = '';
+          uploadLabel.textContent = defaultUploadText;
+          return;
+        }
+        if (file.size > MAX_FILE_SIZE) {
+          showError('File size must be under 5MB.');
+          uploadInput.value = '';
+          uploadLabel.textContent = defaultUploadText;
+          return;
+        }
+        var errorBox = document.getElementById('inquiry-error');
+        if (errorBox) errorBox.hidden = true;
+        uploadLabel.textContent = file.name;
+      });
+    }
+
+    var form = document.getElementById('inquiry-form');
+    var successBox = document.getElementById('inquiry-success');
+    var errorBox = document.getElementById('inquiry-error');
+
+    if (form && successBox) {
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        var submitBtn = form.querySelector('button[type="submit"]');
+        var originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        var apiUrl = form.getAttribute('data-api-url') || 'https://api.ebbellejewelry.com/wp-json/ebbelle/v1/contact';
+
+        successBox.hidden = true;
+        if (errorBox) errorBox.hidden = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<span>SENDING...</span>';
+        }
+
+        var fd = new FormData(form);
+        var name = String(fd.get('name') || '').trim();
+        var email = String(fd.get('email') || '').trim();
+        var company = String(fd.get('company') || '').trim();
+        var category = String(fd.get('category') || '').trim();
+        var quantity = String(fd.get('quantity') || '').trim();
+        var requirements = String(fd.get('requirements') || '').trim();
+
+        // 组装成与 contact.astro 相同的字段格式，复用原有邮件模板
+        var messageParts = [];
+        if (company) messageParts.push('Company / Brand: ' + company);
+        if (category) messageParts.push('Jewelry Category: ' + category);
+        if (requirements) messageParts.push('Requirements:\n' + requirements);
+
+        var file = uploadInput && uploadInput.files && uploadInput.files[0];
+        if (file) {
+          messageParts.push('Attachment Included: ' + file.name);
+        }
+
+        var payload = {
+          name: name,
+          email: email,
+          phone: '',
+          inquiry_type: 'About Page Custom Inquiry' + (category ? ' - ' + category : ''),
+          volume: quantity,
+          message: messageParts.join('\n\n')
+        };
+
+        try {
+          var res;
+          if (file) {
+            // 有附件时走 multipart/form-data
+            var uploadData = new FormData();
+            Object.keys(payload).forEach(function (k) {
+              uploadData.append(k, payload[k]);
+            });
+            uploadData.append('reference_file', file);
+
+            res = await fetch(apiUrl, {
+              method: 'POST',
+              body: uploadData
+            });
+          } else {
+            // 无附件时与 contact.astro 保持一致的 JSON 提交
+            res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          }
+
+          var data = await res.json();
+          if (res.ok && data.success) {
+            successBox.hidden = false;
+            form.reset();
+            if (uploadLabel) uploadLabel.textContent = defaultUploadText;
+          } else {
+            throw new Error(data.message || 'Server error while sending email.');
+          }
+        } catch (err) {
+          showError((err && err.message) || 'Submission failed. Please try again or email sales01@ebbellejewelry.com directly.');
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+          }
+        }
+      });
+    }
+
+    var faqTriggers = document.querySelectorAll('#about-demo-scope .faq-trigger');
+    faqTriggers.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var expanded = btn.getAttribute('aria-expanded') === 'true';
+        var panelId = btn.getAttribute('aria-controls');
+        var panel = panelId ? document.getElementById(panelId) : null;
+        var icon = btn.querySelector('.faq-icon');
+        btn.setAttribute('aria-expanded', String(!expanded));
+        if (panel) panel.hidden = expanded;
+        if (icon) icon.textContent = expanded ? 'add' : 'remove';
+      });
+    });
+  })();
+</script>
