@@ -1,0 +1,2317 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import CartDrawer from '../../components/CartDrawer.astro';
+import ProductSkeleton from '../../components/ProductSkeleton.astro';
+import { SUPPORTED_LOCALES } from '../../lib/i18n/utils';
+import type { SupportedLocale } from '../../lib/i18n/utils';
+
+const lang = Astro.params.lang as SupportedLocale | undefined;
+const currentLocale: SupportedLocale = lang && SUPPORTED_LOCALES.includes(lang as SupportedLocale)
+  ? (lang as SupportedLocale)
+  : 'en';
+
+const BEST_SELLERS_CAT_ID = 1124;
+
+if (Astro.response) {
+  Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+}
+---
+
+<Layout title="Best Sellers - E.B.Belle">
+  <Header />
+
+  <!-- BREADCRUMB -->
+  <div class="breadcrumb-section">
+    <div class="bs-container">
+      <div class="breadcrumb-content">
+        <div class="breadcrumb">
+          <a href="/">Home</a>
+          <span>/</span>
+          <span class="current">Best Sellers</span>
+        </div>
+        <div class="mobile-results-count"><span id="total-products-mobile">0</span> Items</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN BEST SELLERS CONTAINER -->
+  <main class="bs-main">
+    <div class="bs-container">
+      <!-- Page Title & Count -->
+      <div class="bs-header-row">
+        <h1 class="bs-title">Best Sellers</h1>
+        <span class="bs-subtitle" id="bs-items-summary">( Loading products... )</span>
+      </div>
+
+      <!-- Time Period Tabs（移动端单行横滑胶囊 + 两侧淡入淡出提示） -->
+      <div class="bs-scroll-wrap bs-time-wrap" id="bsTimeWrap">
+        <div class="bs-fade bs-fade-left" aria-hidden="true"><i class="fa-solid fa-chevron-left"></i></div>
+        <div class="bs-time-tabs no-scrollbar" id="bsTimeTabs">
+          <span class="bs-time-label">Best Sellers:</span>
+          <button type="button" class="bs-time-btn active" data-days="0">
+            <span class="check-icon">✓</span> All
+          </button>
+          <button type="button" class="bs-time-btn" data-days="3">
+            <span class="check-icon">✓</span> Last 3 days
+          </button>
+          <button type="button" class="bs-time-btn" data-days="7">
+            <span class="check-icon">✓</span> Last 7 days
+          </button>
+          <button type="button" class="bs-time-btn" data-days="15">
+            <span class="check-icon">✓</span> Last 15 days
+          </button>
+          <button type="button" class="bs-time-btn" data-days="30">
+            <span class="check-icon">✓</span> Last 30 days
+          </button>
+        </div>
+        <div class="bs-fade bs-fade-right" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></div>
+      </div>
+
+      <!-- 筛选与已选条件卡片容器 -->
+      <div class="bs-filter-card">
+        <div class="bs-scroll-wrap bs-filter-wrap" id="bsFilterWrap">
+          <div class="bs-fade bs-fade-left" aria-hidden="true"><i class="fa-solid fa-chevron-left"></i></div>
+          <div class="bs-filter-bar no-scrollbar" id="bsFilterBar">
+            <!-- 1. Sort By（默认 Best Selling） -->
+            <div class="bs-dropdown" data-dropdown="sort">
+              <button type="button" class="bs-drop-btn">
+                <span id="bs-label-sort">Sort: Best Selling</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="bs-drop-menu">
+                <button type="button" class="bs-drop-item active" data-sort="best_selling">Best Selling</button>
+                <button type="button" class="bs-drop-item" data-sort="recommended">Recommended</button>
+                <button type="button" class="bs-drop-item" data-sort="new_arrivals">New Arrivals</button>
+                <button type="button" class="bs-drop-item" data-sort="price_asc">Price: Low → High</button>
+                <button type="button" class="bs-drop-item" data-sort="price_desc">Price: High → Low</button>
+              </div>
+            </div>
+
+            <!-- 2. Category -->
+            <div class="bs-dropdown" data-dropdown="category">
+              <button type="button" class="bs-drop-btn">
+                <span id="bs-label-category">Category</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="bs-drop-menu bs-drop-scroll" id="bs-category-menu">
+                <div class="bs-drop-empty">Loading...</div>
+              </div>
+            </div>
+
+            <!-- 3. Price Range -->
+            <div class="bs-dropdown" data-dropdown="price">
+              <button type="button" class="bs-drop-btn">
+                <span id="bs-label-price">Price (US$)</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="bs-drop-menu bs-price-menu">
+                <div class="bs-price-inputs">
+                  <input type="number" id="bs-price-min" placeholder="Min" min="0" step="0.01" />
+                  <span>-</span>
+                  <input type="number" id="bs-price-max" placeholder="Max" min="0" step="0.01" />
+                </div>
+                <button type="button" class="bs-price-apply" id="bs-price-apply">Apply</button>
+              </div>
+            </div>
+
+            <!-- 4. Ready to Ship -->
+            <div class="bs-dropdown" data-dropdown="ready">
+              <button type="button" class="bs-drop-btn">
+                <span id="bs-label-ready">Ready to Ship</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="bs-drop-menu bs-drop-narrow">
+                <button type="button" class="bs-drop-item active" data-ready="all">All</button>
+                <button type="button" class="bs-drop-item" data-ready="yes">Yes (In Stock)</button>
+                <button type="button" class="bs-drop-item" data-ready="no">No (Out of Stock)</button>
+              </div>
+            </div>
+
+            <!-- 5. Material & Finish -->
+            <div class="bs-dropdown" data-dropdown="material">
+              <button type="button" class="bs-drop-btn">
+                <span id="bs-label-material">Material</span>
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <div class="bs-drop-menu bs-drop-scroll" id="bs-material-menu">
+                <div class="bs-drop-empty">Loading...</div>
+              </div>
+            </div>
+          </div>
+          <div class="bs-fade bs-fade-right" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></div>
+        </div>
+
+        <!-- Active Filters Pills Bar -->
+        <div class="bs-active-filters" id="bsActiveFilters" hidden>
+          <span class="bs-active-label">ACTIVE:</span>
+          <div class="bs-pills-list" id="bsPillsList"></div>
+          <button type="button" class="bs-clear-all" id="bsClearAll">Clear All</button>
+        </div>
+      </div>
+
+      <!-- Product Grid (Desktop 5 cols / Mobile 2 cols) -->
+      <div class="products-grid" id="bs-products-grid">
+        <ProductSkeleton count={20} />
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination" id="bs-pagination"></div>
+    </div>
+  </main>
+
+  <!-- Quick Order Modal (桌面端) -->
+  <div class="quick-order-overlay" id="quickOrderOverlay"></div>
+  <div class="quick-order-modal" id="quickOrderModal">
+    <button class="quick-order-close" id="quickOrderClose" type="button">
+      <i class="fa-solid fa-times"></i>
+    </button>
+    <div class="quick-order-content" id="quickOrderContent"></div>
+  </div>
+
+  <!-- Quick Order Mobile Sheet (移动端) -->
+  <div class="quick-order-mobile-overlay" id="quickOrderMobileOverlay"></div>
+  <div class="quick-order-mobile-sheet" id="quickOrderMobileSheet">
+    <div class="mobile-sheet-header" id="mobileSheetHeader">
+      <button class="mobile-sheet-close" id="quickOrderMobileClose" type="button">
+        <i class="fa-solid fa-times"></i>
+      </button>
+    </div>
+    <div class="mobile-sheet-content" id="quickOrderMobileContent"></div>
+  </div>
+
+  <Footer />
+  <CartDrawer />
+</Layout>
+
+<style is:global>
+  * { box-sizing: border-box; }
+  body { overflow-x: hidden; }
+
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .breadcrumb-section {
+    background: #f9f9f9;
+    padding: 10px 0;
+  }
+  .bs-container {
+    max-width: 1650px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .breadcrumb-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #666;
+  }
+  .breadcrumb a { color: #666; text-decoration: none; }
+  .breadcrumb a:hover { color: #B8860B; }
+  .breadcrumb .current { color: #1a1a1a; font-weight: 600; }
+  .mobile-results-count { display: none; color: #747878; font-size: 12.5px; font-weight: 500; }
+
+  .bs-main {
+    background: #fff;
+    padding: 20px 0 60px;
+  }
+
+  .bs-header-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .bs-title {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin: 0;
+    letter-spacing: 0.02em;
+  }
+  .bs-subtitle {
+    font-size: 13px;
+    color: #747878;
+  }
+
+  /* 横向滑动容器 + 两侧淡入淡出提示动画 */
+  .bs-scroll-wrap {
+    position: relative;
+  }
+  .bs-time-wrap {
+    margin-bottom: 14px;
+  }
+  .bs-fade {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 30px;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    z-index: 4;
+    font-size: 10px;
+    color: #B8860B;
+  }
+  .bs-fade-left {
+    left: 0;
+    justify-content: flex-start;
+    padding-left: 2px;
+    background: linear-gradient(90deg, #ffffff 30%, rgba(255, 255, 255, 0) 100%);
+  }
+  .bs-fade-right {
+    right: 0;
+    justify-content: flex-end;
+    padding-right: 2px;
+    background: linear-gradient(270deg, #ffffff 30%, rgba(255, 255, 255, 0) 100%);
+  }
+  .bs-scroll-wrap.has-left .bs-fade-left { opacity: 1; }
+  .bs-scroll-wrap.has-right .bs-fade-right { opacity: 1; }
+  .bs-scroll-wrap.has-left .bs-fade-left i {
+    animation: bsNudgeLeft 1.6s ease-in-out infinite;
+  }
+  .bs-scroll-wrap.has-right .bs-fade-right i {
+    animation: bsNudgeRight 1.6s ease-in-out infinite;
+  }
+  @keyframes bsNudgeLeft {
+    0%, 100% { transform: translateX(0); opacity: 0.7; }
+    50% { transform: translateX(-2px); opacity: 1; }
+  }
+  @keyframes bsNudgeRight {
+    0%, 100% { transform: translateX(0); opacity: 0.7; }
+    50% { transform: translateX(2px); opacity: 1; }
+  }
+
+  /* Time Period Tabs */
+  .bs-time-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+    scroll-behavior: smooth;
+  }
+  .bs-time-label {
+    font-weight: 700;
+    color: #1a1a1a;
+    font-size: 13px;
+    white-space: nowrap;
+    margin-right: 2px;
+  }
+  .bs-time-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 15px;
+    border: 1px solid #e0dad0;
+    background: #fff;
+    color: #444;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .bs-time-btn .check-icon { display: none; font-size: 11px; }
+  .bs-time-btn:hover { border-color: #B8860B; color: #B8860B; }
+  .bs-time-btn.active {
+    border-color: #B8860B;
+    background: #F7F4EE;
+    color: #9e6d28;
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(184, 134, 11, 0.12);
+  }
+  .bs-time-btn.active .check-icon { display: inline; }
+
+  /* Filter Card */
+  .bs-filter-card {
+    background: #ffffff;
+    border: 1px solid #ebe6dc;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
+    position: relative;
+    z-index: 30;
+  }
+  .bs-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: visible;
+    flex-wrap: wrap;
+    scroll-behavior: smooth;
+  }
+  .bs-dropdown {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .bs-drop-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    background: #fff;
+    border: 1px solid #e0dad0;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #333;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .bs-drop-btn i { font-size: 10px; color: #888; transition: transform 0.2s ease; }
+  .bs-dropdown.open .bs-drop-btn,
+  .bs-drop-btn:hover { border-color: #B8860B; color: #1a1a1a; background: #fbf9f5; }
+  .bs-dropdown.open .bs-drop-btn i { transform: rotate(180deg); }
+
+  .bs-drop-menu {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    min-width: 190px;
+    background: #fff;
+    border: 1px solid #e8e4dc;
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.1);
+    padding: 6px 0;
+    z-index: 90;
+  }
+  .bs-dropdown.open .bs-drop-menu { display: block; }
+  .bs-drop-narrow { min-width: 150px; }
+  .bs-drop-scroll { max-height: 280px; overflow-y: auto; }
+  .bs-drop-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 9px 14px;
+    background: transparent;
+    border: none;
+    font-size: 12.5px;
+    color: #444;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .bs-drop-item:hover { background: #F7F4EE; color: #B8860B; }
+  .bs-drop-item.active { background: #F7F4EE; color: #9e6d28; font-weight: 700; }
+  .bs-drop-empty { padding: 10px 14px; font-size: 12px; color: #999; }
+
+  .bs-price-menu { padding: 12px; min-width: 220px; }
+  .bs-price-inputs { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .bs-price-inputs input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #ddd8ce;
+    border-radius: 4px;
+    font-size: 12px;
+    outline: none;
+  }
+  .bs-price-inputs input:focus { border-color: #B8860B; }
+  .bs-price-apply {
+    width: 100%;
+    padding: 7px;
+    background: #0e0f0f;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bs-price-apply:hover { background: #B8860B; }
+
+  /* Active Filters Pills（横向紧凑流式排布，不够自动换行） */
+  .bs-active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #f2eee6;
+    font-size: 12px;
+  }
+  .bs-active-filters[hidden] { display: none !important; }
+  .bs-active-label {
+    color: #747878;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+  .bs-pills-list {
+    display: contents;
+  }
+  .bs-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: #F7F4EE;
+    border: 1px solid #dfd3bd;
+    color: #8c631a;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .bs-pill span.k { color: #777; font-weight: 400; }
+  .bs-pill button {
+    background: none;
+    border: none;
+    color: #8c631a;
+    cursor: pointer;
+    padding: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .bs-clear-all {
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+    margin-left: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .bs-clear-all:hover { color: #B8860B; }
+
+  /* Product Grid */
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 20px;
+    min-height: 400px;
+  }
+  .product-card-shop {
+    background: #fff;
+    border: 1px solid #e8e4dc;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.25s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .product-card-shop:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+  }
+  .product-card-shop a {
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .product-image-wrapper {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: #f9f8f5;
+  }
+  .product-image-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+  .product-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    z-index: 2;
+  }
+  .product-badge.new { background: #B8860B; color: #fff; }
+
+  /* 心愿单按钮（与 shop.astro 完全一致） */
+  .wishlist-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 34px;
+    height: 34px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 20 !important;
+    color: #555;
+    transition: all 0.2s ease;
+  }
+  .wishlist-btn:hover {
+    border-color: #c52424;
+    color: #c52424;
+  }
+  .wishlist-btn.is-active {
+    border-color: #c52424 !important;
+    color: #c52424 !important;
+    background: #fff5f5 !important;
+  }
+  .wishlist-btn.is-active i {
+    color: #c52424 !important;
+  }
+
+  .product-details-shop {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .product-title-shop {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #1a1a1a;
+    margin: 0 0 6px 0;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 38px;
+  }
+  .product-price-shop { margin-bottom: 6px; }
+  .price-current { font-size: 15.5px; font-weight: 700; color: #B8860B; }
+  .price-old { font-size: 12px; color: #999; text-decoration: line-through; margin-left: 5px; }
+  .product-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 11px;
+    color: #666;
+  }
+  .material {
+    background: #f5f3ee;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    color: #555;
+    max-width: 60%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 全宽动态销量条（两侧对齐、字号更大、颜色更醒目） */
+  .bs-sales-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #FBF4E4 0%, #F2E6CE 100%);
+    border: 1px solid #E2CFA8;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #6f4a0f;
+  }
+  .bs-sales-bar .fire-dot {
+    display: inline-flex;
+    color: #B8860B;
+    font-size: 13px;
+    animation: bsPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes bsPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.18); opacity: 0.72; }
+  }
+
+  .add-to-cart-btn {
+    width: 100%;
+    margin-top: auto;
+    background: #fef3e2;
+    border: 1px solid #f0dfc2;
+    border-radius: 6px;
+    padding: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a1a1a;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .add-to-cart-btn:hover { background: #B8860B; color: #fff; border-color: #B8860B; }
+
+  /* 骨架屏流光动画 */
+  @keyframes shimmerAnim {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .product-skeleton {
+    background: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #ebe6dc;
+    display: flex;
+    flex-direction: column;
+    min-height: 290px;
+  }
+  .skeleton-image {
+    width: 100%;
+    aspect-ratio: 1;
+    background: linear-gradient(90deg, #f3f1ec 25%, #e9e4da 50%, #f3f1ec 75%);
+    background-size: 200% 100%;
+    animation: shimmerAnim 1.4s infinite linear;
+  }
+  .skeleton-content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .skeleton-line {
+    height: 12px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #f3f1ec 25%, #e9e4da 50%, #f3f1ec 75%);
+    background-size: 200% 100%;
+    animation: shimmerAnim 1.4s infinite linear;
+  }
+  .skeleton-line.skeleton-title { width: 88%; height: 14px; }
+  .skeleton-line.skeleton-price { width: 45%; height: 16px; }
+  .skeleton-line.skeleton-meta { width: 65%; height: 10px; }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 36px;
+    flex-wrap: wrap;
+  }
+  .page-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .page-btn.active { background: #0e0f0f; color: #fff; border-color: #0e0f0f; }
+  .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Quick Order Modal (Desktop & Mobile — 完整对齐 shop.astro) */
+  .quick-order-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1001; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+  .quick-order-overlay.active { opacity: 1; visibility: visible; }
+  .quick-order-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(0.9); width: 90%; max-width: 1100px; max-height: 85vh; background: #fff; border-radius: 8px; z-index: 1002; opacity: 0; visibility: hidden; transition: all .3s; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .quick-order-modal.active { opacity: 1; visibility: visible; transform: translate(-50%,-50%) scale(1); }
+  .quick-order-close { position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; background: rgba(255,255,255,0.9); border: 1px solid #e0dad0; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #333; z-index: 10; transition: all 0.2s; }
+  .quick-order-close:hover { background: #0e0f0f; color: #fff; transform: rotate(90deg); }
+  .quick-order-content { display: grid; grid-template-columns: 45% 55%; height: 85vh; overflow: hidden; }
+  .quick-order-images { background: #fbf9f5; padding: 30px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; border-right: 1px solid #ede8de; }
+  .quick-order-main-image { width: 100%; aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: #fff; border: 1px solid #ddd8ce; }
+  .quick-order-main-image img { width: 100%; height: 100%; object-fit: cover; }
+  .quick-order-thumbnails { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .quick-order-thumb { aspect-ratio: 1; border-radius: 3px; overflow: hidden; cursor: pointer; border: 1.5px solid #ddd8ce; background: #fff; }
+  .quick-order-thumb:hover, .quick-order-thumb.active { border-color: #0e0f0f; }
+  .quick-order-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .quick-order-details { padding: 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .quick-order-title { font-size: 20px; font-family: 'Cinzel', serif; font-weight: 600; color: #1a1a1a; line-height: 1.3; margin: 0; }
+  .quick-order-price { font-size: 26px; font-family: 'Cinzel', serif; font-weight: 700; color: #0e0f0f; display: flex; align-items: baseline; gap: 10px; }
+  .quick-order-price-current { font-size: 26px; color: #0e0f0f; }
+  .quick-order-price-regular { font-size: 16px; color: #8c8c8c; text-decoration: line-through; }
+  .quick-order-stock { font-size: 12px; font-weight: 600; color: #16a34a; display: inline-flex; align-items: center; gap: 6px; }
+  .quick-order-stock.out-of-stock { color: #dc2626; }
+  .quick-order-stock-placeholder { font-size: 12px; color: #888; }
+
+  /* 阶梯批发价样式 */
+  .quick-order-wholesale { background: #fbf9f5; border: 1px solid #e2ddd3; border-radius: 4px; padding: 12px 14px; }
+  .quick-order-wholesale .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .quick-order-wholesale .header-left { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #0e0f0f; }
+  .quick-order-wholesale .header-left i { color: #725b29; }
+  .quick-order-wholesale .header-badge { font-size: 9.5px; color: #725b29; font-weight: 600; text-transform: uppercase; }
+  .quick-order-wholesale .pricing-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .quick-order-wholesale .price-tier { background: #fff; border: 1px solid #e0dad0; border-radius: 3px; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+  .quick-order-wholesale .price-tier.best { background: #fdf6e9; border-color: #d1a85f; }
+  .quick-order-wholesale .tier-qty { font-size: 9.5px; color: #666; }
+  .quick-order-wholesale .tier-price { font-size: 13.5px; font-weight: 700; color: #0e0f0f; }
+  .quick-order-wholesale .tier-label,
+  .quick-order-wholesale .tier-save,
+  .quick-order-wholesale .tier-badge { font-size: 8.5px; font-weight: 700; text-transform: uppercase; }
+  .quick-order-wholesale .tier-save { color: #16a34a; }
+  .quick-order-wholesale .tier-badge { color: #8c631a; }
+  .quick-order-wholesale .tier-label { color: #8c8c8c; }
+
+  /* 免费赠品轮播样式 */
+  .quick-gift-carousel { background: #fbf9f5; border: 1px solid #e2ddd3; border-radius: 4px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; position: relative; box-sizing: border-box; width: 100%; }
+  .quick-gift-viewport { flex: 1; overflow: hidden; position: relative; }
+  .quick-gift-track { display: flex; transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1); width: 100%; }
+  .quick-gift-slide { flex: 0 0 100%; width: 100%; display: flex; align-items: center; gap: 8px; }
+  .quick-gift-img { width: 38px; height: 38px; border-radius: 3px; border: 1px solid #ddd8ce; object-fit: cover; background: #fff; flex-shrink: 0; }
+  .quick-gift-info { flex: 1; min-width: 0; }
+  .quick-gift-name { font-size: 11px; font-weight: 500; color: #1c1c18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 0 2px; }
+  .quick-gift-pricing { display: flex; align-items: center; gap: 6px; }
+  .quick-gift-price { font-size: 12px; font-weight: 700; color: #0e0f0f; }
+  .quick-gift-tag { font-size: 8.5px; color: #16a34a; background: #f0fdf4; padding: 1px 4px; border-radius: 2px; font-weight: 700; text-transform: uppercase; }
+  .quick-gift-btn-arrow { width: 22px; height: 22px; border-radius: 50%; background: transparent; border: 1px solid #ddd8ce; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #444; cursor: pointer; flex-shrink: 0; padding: 0; }
+  .quick-gift-btn-arrow:hover { background: #0e0f0f; color: #fff; border-color: #0e0f0f; }
+  .btn-add-quick-gift { padding: 6px 10px; background: #0e0f0f; border: 1px solid #0e0f0f; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; border-radius: 2px; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.2s; }
+  .btn-add-quick-gift:hover { background: #2b2b2b; }
+
+  .quick-order-section { padding-top: 4px; }
+  .quick-order-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #555; margin-bottom: 8px; letter-spacing: 0.5px; }
+  .quick-order-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick-order-option { padding: 6px 14px; border: 1.5px solid #ddd8ce; border-radius: 2px; background: #fff; cursor: pointer; font-size: 13px; color: #333; transition: all 0.2s; }
+  .quick-order-option:hover:not(.out-of-stock) { border-color: #0e0f0f; }
+  .quick-order-option.selected { border-color: #0e0f0f; background: #0e0f0f; color: #fff; font-weight: 600; }
+  .quick-order-quantity { display: flex; align-items: center; border: 1px solid #dcd7ce; background: #fbf9f5; height: 36px; width: 120px; border-radius: 2px; }
+  .quick-order-qty-btn { width: 32px; height: 100%; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #444; }
+  .quick-order-qty-input { flex: 1; width: 100%; min-width: 0; text-align: center; border: none; background: transparent; font-size: 14px; font-weight: 600; color: #111; }
+  .quick-order-qty-input:focus { outline: none; }
+  .quick-order-add-btn { width: 100%; height: 46px; background: #0e0f0f; color: #fff; border: 1px solid #0e0f0f; border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .quick-order-add-btn:hover:not(.disabled) { background: #2b2b2b; }
+  .quick-order-add-btn.disabled { background: #ccc; border-color: #ccc; color: #666; cursor: not-allowed; }
+  .quick-order-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; gap: 16px; }
+  .loading-spinner { width: 36px; height: 36px; border: 3px solid #f0f0f0; border-top: 3px solid #0e0f0f; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  /* Mobile Quick Order Sheet */
+  .quick-order-mobile-overlay, .quick-order-mobile-sheet { display: none; }
+  .mobile-quick-price-tiers { background: #fbf9f5; border: 1px solid #e2ddd3; border-radius: 4px; padding: 10px; margin-bottom: 14px; }
+  .mobile-tier-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .mobile-tier-title { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #1a1a1a; text-transform: uppercase; }
+  .mobile-tier-title i { color: #725b29; font-size: 10px; }
+  .mobile-tier-badge { font-size: 9px; color: #725b29; font-weight: 600; text-transform: uppercase; }
+  .mobile-pricing-grid { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .mobile-pricing-grid::-webkit-scrollbar { display: none; }
+  .mobile-price-tier { flex: 1 1 0; min-width: 65px; padding: 6px 3px; border: 1px solid #e0dad0; border-radius: 3px; text-align: center; background: #fff; }
+  .mobile-price-tier.best { border-color: #d1a85f; background: #fdf6e9; }
+  .mobile-tier-qty { font-size: 9px; color: #666; margin-bottom: 2px; }
+  .mobile-tier-price { font-size: 13px; font-weight: 700; color: #1a1a1a; }
+  .mobile-tier-save { font-size: 8.5px; color: #16a34a; font-weight: 700; }
+  .mobile-tier-label { font-size: 8.5px; color: #8c8c8c; }
+  .mobile-tier-best-badge { font-size: 8.5px; color: #8c631a; font-weight: 700; }
+  .mobile-attribute-section { margin-bottom: 14px; }
+  .mobile-attribute-title { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: #1a1a1a; margin-bottom: 8px; }
+  .mobile-attribute-title-value { font-size: 12px; font-weight: 600; color: #725b29; margin-left: 8px; }
+  .mobile-attribute-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mobile-attribute-option { padding: 6px 12px; border: 1.5px solid #ddd8ce; background: #fff; border-radius: 3px; font-size: 12.5px; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .mobile-attribute-option.selected { border-color: #0e0f0f; background: #0e0f0f; color: #fff; font-weight: 600; }
+  .mobile-quantity-section { margin-bottom: 80px; }
+  .mobile-quantity-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #555; margin-bottom: 8px; }
+  .mobile-quantity-selector { display: flex; align-items: center; border: 1px solid #dcd7ce; background: #fbf9f5; height: 34px; width: 100px; border-radius: 2px; }
+  .mobile-qty-btn { width: 30px; height: 100%; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #444; }
+  .mobile-qty-input { flex: 1; width: 100%; min-width: 0; text-align: center; border: none; background: transparent; font-size: 13px; font-weight: 600; color: #111; }
+  .mobile-stock-status { margin-top: 8px; font-size: 12px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .mobile-stock-status.in-stock { color: #16a34a; }
+  .mobile-stock-status.out-of-stock { color: #dc2626; }
+
+  @media (max-width: 1100px) {
+    .products-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 768px) {
+    .bs-container { padding: 0 12px; }
+    .bs-title { font-size: 22px; }
+    .bs-subtitle { display: none; }
+    .mobile-results-count { display: block; }
+    .bs-time-label { display: none; }
+    .bs-filter-card { padding: 10px 10px; border-radius: 10px; }
+    .bs-filter-bar { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 2px; }
+    .bs-active-filters { gap: 6px; margin-top: 10px; padding-top: 10px; }
+    .bs-pill { font-size: 11px; padding: 4px 9px; }
+    .bs-dropdown.open .bs-drop-menu {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      max-height: 60vh;
+      overflow-y: auto;
+      z-index: 1000;
+    }
+    .products-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .product-details-shop { padding: 10px; }
+    .product-title-shop { font-size: 12.5px; min-height: 35px; }
+    .price-current { font-size: 14.5px; }
+    .bs-sales-bar { font-size: 11.5px; padding: 5px 8px; }
+    .bs-sales-bar .fire-dot { font-size: 12px; }
+    .quick-order-overlay, .quick-order-modal { display: none !important; }
+    .quick-order-mobile-overlay { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1001; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+    .quick-order-mobile-overlay.active { opacity: 1; visibility: visible; }
+    .quick-order-mobile-sheet { display: block; position: fixed; bottom: 0; left: 0; width: 100%; max-height: 85vh; background: #fff; border-radius: 16px 16px 0 0; z-index: 1002; transform: translateY(100%); transition: transform .3s; }
+    .quick-order-mobile-sheet.active { transform: translateY(0); }
+    .mobile-sheet-header { position: relative; padding: 14px 16px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 12px; }
+    .mobile-sheet-product-image { width: 70px; height: 70px; border-radius: 4px; overflow: hidden; flex-shrink: 0; background: #f5f5f5; border: 1px solid #ddd8ce; }
+    .mobile-sheet-product-image img { width: 100%; height: 100%; object-fit: cover; }
+    .mobile-sheet-header-right { flex: 1; min-width: 0; padding-right: 28px; }
+    .mobile-sheet-title { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+    .mobile-sheet-price { font-size: 17px; font-weight: 700; color: #0e0f0f; }
+    .mobile-sheet-close { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; background: #f5f5f5; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #333; z-index: 1; }
+    .mobile-sheet-content { overflow-y: auto; max-height: calc(85vh - 120px); padding: 14px 16px 20px; }
+    .mobile-quick-footer { position: fixed; bottom: 0; left: 0; width: 100%; padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e5e5e5; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08); }
+    .mobile-quick-add-btn { width: 100%; height: 44px; background: #0e0f0f; color: #fff; border: 1px solid #0e0f0f; border-radius: 2px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .mobile-quick-add-btn:disabled { background: #ccc; border-color: #ccc; color: #666; cursor: not-allowed; }
+  }
+</style>
+
+<script define:vars={{ serverLocale: currentLocale, BEST_SELLERS_CAT_ID }}>
+  const PAGE_LOCALE = serverLocale || 'en';
+  const SUPPORTED_LOCALES = ['en', 'fr', 'de', 'es'];
+  const PER_PAGE = 20;
+  const API_BASE = 'https://api.ebbellejewelry.com';
+
+  function addLocalePrefix(url) {
+    if (PAGE_LOCALE === 'en') return url;
+    let cleanUrl = url;
+    for (const loc of SUPPORTED_LOCALES) {
+      if (cleanUrl.startsWith(`/${loc}/`)) {
+        cleanUrl = cleanUrl.substring(loc.length + 1);
+        break;
+      }
+    }
+    return `/${PAGE_LOCALE}${cleanUrl}`;
+  }
+
+  const CURRENCY_SYMBOLS = { USD: '$', EUR: '€', GBP: '£', CAD: 'C$' };
+  const CURRENCY_RATES = { USD: 1.0, EUR: 0.92, GBP: 0.79, CAD: 1.36 };
+  function getCurrentCurrency() { return localStorage.getItem('ebbelle_currency') || 'USD'; }
+  function formatPrice(priceUSD) {
+    const c = getCurrentCurrency();
+    const val = (parseFloat(priceUSD) || 0) * (CURRENCY_RATES[c] || 1);
+    const sym = CURRENCY_SYMBOLS[c] || '$';
+    return c === 'EUR' ? `${val.toFixed(2)}${sym}` : `${sym}${val.toFixed(2)}`;
+  }
+
+  const escapeHtml = (t) => {
+    const d = document.createElement('div');
+    d.textContent = String(t ?? '');
+    return d.innerHTML;
+  };
+
+  // ============================================================
+  // 心愿单逻辑（与 shop.astro 完全一致）
+  // ============================================================
+  const WISHLIST_KEY = 'ebbelle_wishlist';
+
+  function getWishlist() {
+    try {
+      const raw = localStorage.getItem(WISHLIST_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function isInWishlist(productId) {
+    return getWishlist().some(item => String(item.id) === String(productId));
+  }
+
+  function toggleWishlistItem(product) {
+    let list = getWishlist();
+    const idx = list.findIndex(item => String(item.id) === String(product.id));
+    let added = false;
+
+    if (idx > -1) {
+      list.splice(idx, 1);
+    } else {
+      const imageUrl = product.images && product.images[0]
+        ? product.images[0].src
+        : 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=400&q=80';
+      list.unshift({
+        id: product.id,
+        slug: product.slug,
+        name: product.name,
+        price: product.price,
+        regular_price: product.regular_price || '',
+        image: imageUrl,
+        material: getProductMaterialText(product),
+        addedAt: Date.now()
+      });
+      added = true;
+    }
+
+    localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+    window.dispatchEvent(new CustomEvent('wishlistUpdated', { detail: { list } }));
+    return added;
+  }
+
+  function syncWishlistButtonsUI() {
+    const savedIds = new Set(getWishlist().map(item => String(item.id)));
+    document.querySelectorAll('.wishlist-btn').forEach(btn => {
+      const active = savedIds.has(String(btn.dataset.productId));
+      btn.classList.toggle('is-active', active);
+      const icon = btn.querySelector('i');
+      if (icon) {
+        icon.className = active ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+      }
+    });
+  }
+
+  // ============================================================
+  // 免费赠品轮播数据（与 shop.astro 完全一致）
+  // ============================================================
+  const QUICK_GIFTS_DATA = [
+    {
+      id: 56339,
+      name: "E.B.belle PVC Zipper Jewelry Packaging Bag Pouch",
+      price: "0.00",
+      image: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=200&q=80",
+      loaded: false
+    },
+    {
+      id: 57994,
+      name: "E.B.belle Velvet Anti-Tarnish Jewelry Keepsake Pouch",
+      price: "0.00",
+      image: "https://images.unsplash.com/photo-1544816155-12df9643f363?w=200&q=80",
+      loaded: false
+    }
+  ];
+
+  async function fetchAndSyncQuickGiftsData() {
+    for (const gift of QUICK_GIFTS_DATA) {
+      if (gift.loaded) continue;
+      try {
+        const res = await fetch(`/api/product-detail?id=${gift.id}`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.name) {
+          gift.name = data.name;
+          const regPrice = (data.regular_price !== undefined && data.regular_price !== null && data.regular_price !== '')
+            ? data.regular_price
+            : (data.price || '0.00');
+          gift.price = parseFloat(regPrice).toFixed(2);
+          if (data.images && data.images[0] && data.images[0].src) {
+            gift.image = data.images[0].src;
+          }
+          gift.loaded = true;
+        }
+      } catch (err) {}
+    }
+    updateQuickGiftsDOM();
+  }
+
+  function updateQuickGiftsDOM() {
+    ['desktop', 'mobile'].forEach(device => {
+      const track = document.getElementById(`${device}QuickGiftTrack`);
+      if (!track) return;
+      const slides = track.querySelectorAll('.quick-gift-slide');
+      slides.forEach((slide, index) => {
+        const gift = QUICK_GIFTS_DATA[index];
+        if (!gift) return;
+        const imgEl = slide.querySelector('.quick-gift-img');
+        const nameEl = slide.querySelector('.quick-gift-name');
+        const priceEl = slide.querySelector('.quick-gift-price');
+        if (imgEl && gift.image) imgEl.src = gift.image;
+        if (nameEl && gift.name) {
+          nameEl.textContent = gift.name;
+          nameEl.title = gift.name;
+        }
+        if (priceEl && gift.price !== undefined) {
+          priceEl.textContent = formatPrice(parseFloat(gift.price));
+        }
+      });
+    });
+  }
+
+  let quickGiftTimerDesktop = null;
+  let quickGiftTimerMobile = null;
+  let quickGiftIndexDesktop = 0;
+  let quickGiftIndexMobile = 0;
+
+  window.nextQuickGift = function(device) {
+    const track = document.getElementById(`${device}QuickGiftTrack`);
+    if (!track) return;
+    if (device === 'desktop') {
+      quickGiftIndexDesktop = (quickGiftIndexDesktop + 1) % QUICK_GIFTS_DATA.length;
+      track.style.transform = `translateX(-${quickGiftIndexDesktop * 100}%)`;
+    } else {
+      quickGiftIndexMobile = (quickGiftIndexMobile + 1) % QUICK_GIFTS_DATA.length;
+      track.style.transform = `translateX(-${quickGiftIndexMobile * 100}%)`;
+    }
+  };
+
+  window.prevQuickGift = function(device) {
+    const track = document.getElementById(`${device}QuickGiftTrack`);
+    if (!track) return;
+    if (device === 'desktop') {
+      quickGiftIndexDesktop = (quickGiftIndexDesktop - 1 + QUICK_GIFTS_DATA.length) % QUICK_GIFTS_DATA.length;
+      track.style.transform = `translateX(-${quickGiftIndexDesktop * 100}%)`;
+    } else {
+      quickGiftIndexMobile = (quickGiftIndexMobile - 1 + QUICK_GIFTS_DATA.length) % QUICK_GIFTS_DATA.length;
+      track.style.transform = `translateX(-${quickGiftIndexMobile * 100}%)`;
+    }
+  };
+
+  function startQuickGiftAutoPlay(device) {
+    stopQuickGiftAutoPlay(device);
+    if (device === 'desktop') {
+      quickGiftTimerDesktop = setInterval(() => window.nextQuickGift('desktop'), 4000);
+    } else {
+      quickGiftTimerMobile = setInterval(() => window.nextQuickGift('mobile'), 4000);
+    }
+  }
+
+  function stopQuickGiftAutoPlay(device) {
+    if (!device || device === 'desktop') {
+      if (quickGiftTimerDesktop) { clearInterval(quickGiftTimerDesktop); quickGiftTimerDesktop = null; }
+    }
+    if (!device || device === 'mobile') {
+      if (quickGiftTimerMobile) { clearInterval(quickGiftTimerMobile); quickGiftTimerMobile = null; }
+    }
+  }
+
+  window.addGiftDirectlyToCart = function(giftId, giftName, giftPrice, giftImage, btnEl) {
+    try {
+      let cart = [];
+      try {
+        const cartData = localStorage.getItem('ebbelle_cart');
+        if (cartData) cart = JSON.parse(cartData);
+      } catch (e) {}
+
+      const cartItemId = `${giftId}_gift`;
+      const existingIndex = cart.findIndex(item => item.cartItemId === cartItemId);
+
+      if (existingIndex > -1) {
+        cart[existingIndex].quantity += 1;
+      } else {
+        cart.push({
+          cartItemId: cartItemId,
+          id: giftId,
+          name: giftName,
+          price: parseFloat(giftPrice).toFixed(2),
+          quantity: 1,
+          image: giftImage,
+          selectedVariants: { Gift: 'Complimentary' },
+          variationId: null
+        });
+      }
+
+      localStorage.setItem('ebbelle_cart', JSON.stringify(cart));
+      window.dispatchEvent(new CustomEvent('cartUpdated', { detail: { cart } }));
+
+      if (btnEl) {
+        const originalText = btnEl.textContent;
+        btnEl.textContent = 'ADDED ✓';
+        btnEl.style.background = '#16a34a';
+        btnEl.style.borderColor = '#16a34a';
+        setTimeout(() => {
+          btnEl.textContent = originalText;
+          btnEl.style.background = '';
+          btnEl.style.borderColor = '';
+        }, 1200);
+      }
+
+      const cartDrawer = document.getElementById('cartDrawer');
+      const cartOverlay = document.getElementById('cartOverlay');
+      if (cartDrawer && cartOverlay) {
+        cartDrawer.classList.add('active');
+        cartOverlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+      }
+    } catch (err) {}
+  };
+
+  // 横向滑动两侧淡入淡出提示状态更新
+  function bindScrollHint(wrapId, scrollerId) {
+    const wrap = document.getElementById(wrapId);
+    const scroller = document.getElementById(scrollerId);
+    if (!wrap || !scroller) return;
+
+    const update = () => {
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      if (maxScroll <= 2) {
+        wrap.classList.remove('has-left', 'has-right');
+        return;
+      }
+      wrap.classList.toggle('has-left', scroller.scrollLeft > 4);
+      wrap.classList.toggle('has-right', scroller.scrollLeft < maxScroll - 4);
+    };
+
+    scroller.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+    setTimeout(update, 150);
+    window.__bsUpdateScrollHints = window.__bsUpdateScrollHints || [];
+    window.__bsUpdateScrollHints.push(update);
+  }
+
+  let currentFiltered = [];
+  let currentPage = 1;
+  let periodSalesMap = {};
+  let activeRequestSeq = 0;
+
+  // 默认就是 Best Selling（全站销量从高到低倒序）
+  const state = {
+    days: 0,
+    sort: 'best_selling',
+    category: null,
+    material: null,
+    readyToShip: 'all',
+    priceMin: '',
+    priceMax: ''
+  };
+
+  function getProductMaterialText(product) {
+    if (product.material && typeof product.material === 'string') return product.material;
+    if (Array.isArray(product.attributes)) {
+      const m = product.attributes.find(a => ['material', 'pa_material'].includes((a.name || '').toLowerCase()));
+      if (m && Array.isArray(m.options) && m.options.length > 0) return m.options[0];
+    }
+    return '316L Steel';
+  }
+
+  function isProductInStock(product) {
+    if (product.is_in_stock === false) return false;
+    if (product.stock_status && product.stock_status !== 'instock') return false;
+    return true;
+  }
+
+  function getSkeletonHTML(count = PER_PAGE) {
+    return Array.from({ length: count }, () => `
+      <div class="product-skeleton">
+        <div class="skeleton-image"></div>
+        <div class="skeleton-content">
+          <div class="skeleton-line skeleton-title"></div>
+          <div class="skeleton-line skeleton-price"></div>
+          <div class="skeleton-line skeleton-meta"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function applyLocalSort(list) {
+    const arr = [...list];
+    const getSales = (p) => state.days > 0 && Object.keys(periodSalesMap).length > 0
+      ? (periodSalesMap[p.id] || 0)
+      : (parseInt(p.total_sales) || 0);
+
+    switch (state.sort) {
+      case 'best_selling':
+        arr.sort((a, b) => getSales(b) - getSales(a));
+        break;
+      case 'recommended':
+        break;
+      case 'new_arrivals':
+        arr.sort((a, b) => new Date(b.date_created || 0).getTime() - new Date(a.date_created || 0).getTime());
+        break;
+      case 'price_asc':
+        arr.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
+        break;
+      case 'price_desc':
+        arr.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
+        break;
+    }
+    return arr;
+  }
+
+  async function loadFilterMenus() {
+    const catMenu = document.getElementById('bs-category-menu');
+    const matMenu = document.getElementById('bs-material-menu');
+    try {
+      const res = await fetch('/api/filters');
+      if (!res.ok) throw new Error('Failed to load filters');
+      const data = await res.json();
+
+      const catList = [];
+      const seenCat = new Set();
+      function collectCats(items) {
+        if (!Array.isArray(items)) return;
+        items.forEach(c => {
+          if (!c) return;
+          const slug = String(c.slug || '').toLowerCase();
+          if (slug && slug !== 'best-sellers' && Number(c.id) !== Number(BEST_SELLERS_CAT_ID) && !seenCat.has(slug)) {
+            seenCat.add(slug);
+            catList.push({ id: c.id, slug: c.slug, name: c.name || c.slug });
+          }
+          if (Array.isArray(c.children)) collectCats(c.children);
+        });
+      }
+      collectCats(data.allJewelry || data.categories || []);
+
+      if (catMenu) {
+        catList.sort((a, b) => a.name.localeCompare(b.name));
+        catMenu.innerHTML =
+          `<button type="button" class="bs-drop-item active" data-cat-slug="">All Categories</button>` +
+          catList.map(c =>
+            `<button type="button" class="bs-drop-item" data-cat-slug="${escapeHtml(c.slug)}" data-cat-id="${escapeHtml(c.id || c.slug)}" data-cat-name="${escapeHtml(c.name)}">${escapeHtml(c.name)}</button>`
+          ).join('');
+      }
+
+      const matList = Array.isArray(data.materials) ? data.materials : [];
+      if (matMenu) {
+        matMenu.innerHTML =
+          `<button type="button" class="bs-drop-item active" data-mat-slug="">All Materials</button>` +
+          matList.map(m =>
+            `<button type="button" class="bs-drop-item" data-mat-slug="${escapeHtml(m.slug)}" data-mat-id="${escapeHtml(m.id || m.slug)}" data-mat-name="${escapeHtml(m.name)}">${escapeHtml(m.name)}</button>`
+          ).join('');
+      }
+      if (Array.isArray(window.__bsUpdateScrollHints)) {
+        window.__bsUpdateScrollHints.forEach(fn => fn());
+      }
+    } catch (e) {
+      if (catMenu) catMenu.innerHTML = '<div class="bs-drop-empty">Unavailable</div>';
+      if (matMenu) matMenu.innerHTML = '<div class="bs-drop-empty">Unavailable</div>';
+    }
+  }
+
+  async function loadBestSellersPage(page = 1) {
+    currentPage = page;
+    const reqId = ++activeRequestSeq;
+    const grid = document.getElementById('bs-products-grid');
+    if (grid) grid.innerHTML = getSkeletonHTML(PER_PAGE);
+
+    const body = {
+      category: state.category?.id ? String(state.category.id) : '',
+      sort: state.sort,
+      page: currentPage,
+      per_page: PER_PAGE
+    };
+    if (state.material?.id) body.material = String(state.material.id);
+    if (state.readyToShip === 'yes') body.stock_status = 'instock';
+    if (state.readyToShip === 'no') body.stock_status = 'outofstock';
+    if (state.priceMin !== '') body.min_price = state.priceMin;
+    if (state.priceMax !== '') body.max_price = state.priceMax;
+
+    try {
+      const res = await fetch('/api/best-sellers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`API error: ${res.status}`);
+      const data = await res.json();
+      if (reqId !== activeRequestSeq) return;
+
+      let products = Array.isArray(data.products) ? data.products : [];
+      products = applyLocalSort(products);
+
+      currentFiltered = products;
+      const total = data.total ?? products.length;
+      const totalPages = data.totalPages ?? Math.max(1, Math.ceil(total / PER_PAGE));
+
+      renderActivePills();
+
+      const summary = document.getElementById('bs-items-summary');
+      const mobCount = document.getElementById('total-products-mobile');
+      if (mobCount) mobCount.textContent = String(total);
+      if (summary) {
+        const start = (currentPage - 1) * PER_PAGE + 1;
+        summary.textContent = total === 0
+          ? '( 0 products found )'
+          : `( Items ${start} to ${Math.min(currentPage * PER_PAGE, total)} of ${total} Total )`;
+      }
+
+      if (grid) {
+        if (currentFiltered.length === 0) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:80px 20px;color:#666;">No matching Best Sellers found.</div>';
+        } else {
+          window.currentProducts = currentFiltered;
+          grid.innerHTML = currentFiltered.map(renderCard).join('');
+          syncWishlistButtonsUI();
+        }
+      }
+      renderPagination(totalPages);
+    } catch (err) {
+      if (reqId !== activeRequestSeq) return;
+      console.error('Load Best Sellers page failed:', err);
+      if (grid) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:60px;color:#666;">Failed to load products. Please refresh.</div>';
+      }
+    }
+  }
+
+  async function handleDaysChange(days) {
+    state.days = days;
+    const grid = document.getElementById('bs-products-grid');
+    if (grid) grid.innerHTML = getSkeletonHTML(PER_PAGE);
+
+    if (days > 0) {
+      try {
+        const res = await fetch(`${API_BASE}/wp-json/ebbelle/v1/best-sellers?days=${days}`);
+        if (res.ok) {
+          const data = await res.json();
+          periodSalesMap = data.sales_map || {};
+        } else {
+          periodSalesMap = {};
+        }
+      } catch (e) {
+        periodSalesMap = {};
+      }
+    } else {
+      periodSalesMap = {};
+    }
+    loadBestSellersPage(1);
+  }
+
+  function renderActivePills() {
+    const bar = document.getElementById('bsActiveFilters');
+    const list = document.getElementById('bsPillsList');
+    if (!bar || !list) return;
+
+    const pills = [];
+    if (state.category) pills.push({ key: 'category', label: 'Category', val: state.category.name });
+    if (state.material) pills.push({ key: 'material', label: 'Material', val: state.material.name });
+    if (state.readyToShip !== 'all') pills.push({ key: 'ready', label: 'Ready', val: state.readyToShip === 'yes' ? 'Yes' : 'No' });
+    if (state.priceMin !== '' || state.priceMax !== '') {
+      const txt = state.priceMin && state.priceMax ? `$${state.priceMin} - $${state.priceMax}` : state.priceMin ? `≥ $${state.priceMin}` : `≤ $${state.priceMax}`;
+      pills.push({ key: 'price', label: 'Price', val: txt });
+    }
+
+    if (pills.length === 0) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    list.innerHTML = pills.map(p => `
+      <span class="bs-pill">
+        <span class="k">${p.label}:</span>
+        <span>${escapeHtml(p.val)}</span>
+        <button type="button" data-remove="${p.key}" aria-label="Remove">×</button>
+      </span>
+    `).join('');
+  }
+
+  function renderCard(product) {
+    const wishActive = isInWishlist(product.id);
+    const wishIconClass = wishActive ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+    const hasDiscount = product.regular_price && product.price && parseFloat(product.regular_price) > parseFloat(product.price);
+    const discountPercent = hasDiscount
+      ? Math.round(((parseFloat(product.regular_price) - parseFloat(product.price)) / parseFloat(product.regular_price)) * 100)
+      : 0;
+    const name = escapeHtml(product.name);
+    const slug = encodeURIComponent(product.slug);
+    const img = product.images?.[0]?.src || 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=400&q=80';
+    const mat = escapeHtml(getProductMaterialText(product));
+
+    const hasPeriodMap = state.days > 0 && Object.keys(periodSalesMap).length > 0;
+    const sold = hasPeriodMap ? (periodSalesMap[product.id] || 0) : (parseInt(product.total_sales) || 0);
+    const salesLabel = hasPeriodMap
+      ? `${sold} sold · ${state.days}d`
+      : (sold > 0 ? `${sold} sold` : 'Hot pick');
+
+    return `
+      <div class="product-card-shop">
+        <a href="${addLocalePrefix(`/product/${slug}`)}">
+          <div class="product-image-wrapper">
+            ${hasDiscount ? `<span class="product-badge new">-${discountPercent}%</span>` : ''}
+            <button class="wishlist-btn ${wishActive ? 'is-active' : ''}" data-product-id="${product.id}" type="button" aria-label="Toggle wishlist">
+              <i class="${wishIconClass}"></i>
+            </button>
+            <img src="${img}" alt="${name}" loading="lazy"/>
+          </div>
+          <div class="product-details-shop">
+            <h3 class="product-title-shop">${name}</h3>
+            <div class="product-price-shop">
+              <span class="price-current">${formatPrice(product.price)}</span>
+              ${hasDiscount ? `<span class="price-old">${formatPrice(product.regular_price)}</span>` : ''}
+            </div>
+            <div class="product-meta">
+              <span class="moq">MOQ: 1 pc</span>
+              <span class="material">${mat}</span>
+            </div>
+            <div class="bs-sales-bar">
+              <span class="fire-dot"><i class="fa-solid fa-fire"></i></span>
+              <span>${salesLabel}</span>
+            </div>
+            <button class="add-to-cart-btn" data-product='${JSON.stringify(product).replace(/'/g, "&apos;")}' type="button">
+              <i class="fa-solid fa-cart-shopping"></i>
+              <span>Add To Cart</span>
+            </button>
+          </div>
+        </a>
+      </div>
+    `;
+  }
+
+  function renderPagination(totalPages) {
+    const el = document.getElementById('bs-pagination');
+    if (!el) return;
+    if (totalPages <= 1) { el.innerHTML = ''; return; }
+
+    let html = `<button class="page-btn" data-page="${Math.max(1, currentPage - 1)}" ${currentPage === 1 ? 'disabled' : ''} type="button"><i class="fa-solid fa-chevron-left"></i></button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || Math.abs(i - currentPage) <= 2) {
+        html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}" type="button">${i}</button>`;
+      } else if (Math.abs(i - currentPage) === 3) {
+        html += `<span style="padding:0 4px;color:#999;">...</span>`;
+      }
+    }
+    html += `<button class="page-btn" data-page="${Math.min(totalPages, currentPage + 1)}" ${currentPage >= totalPages ? 'disabled' : ''} type="button"><i class="fa-solid fa-chevron-right"></i></button>`;
+    el.innerHTML = html;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    bindScrollHint('bsTimeWrap', 'bsTimeTabs');
+    bindScrollHint('bsFilterWrap', 'bsFilterBar');
+    fetchAndSyncQuickGiftsData();
+
+    document.getElementById('bsTimeTabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.bs-time-btn');
+      if (!btn) return;
+      document.querySelectorAll('.bs-time-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      handleDaysChange(parseInt(btn.dataset.days, 10) || 0);
+    });
+
+    document.querySelectorAll('.bs-dropdown .bs-drop-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dd = btn.closest('.bs-dropdown');
+        const isOpen = dd.classList.contains('open');
+        document.querySelectorAll('.bs-dropdown').forEach(d => d.classList.remove('open'));
+        if (!isOpen) dd.classList.add('open');
+      });
+    });
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.bs-dropdown').forEach(d => d.classList.remove('open'));
+    });
+
+    document.getElementById('bsFilterBar')?.addEventListener('click', (e) => {
+      const item = e.target.closest('.bs-drop-item');
+      if (!item) return;
+
+      const dd = item.closest('.bs-dropdown');
+      const kind = dd?.dataset.dropdown;
+      if (kind === 'sort') {
+        state.sort = item.dataset.sort;
+        document.getElementById('bs-label-sort').textContent = `Sort: ${item.textContent}`;
+        dd.querySelectorAll('.bs-drop-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      } else if (kind === 'category') {
+        state.category = item.dataset.catSlug
+          ? { slug: item.dataset.catSlug, id: item.dataset.catId || item.dataset.catSlug, name: item.dataset.catName }
+          : null;
+        document.getElementById('bs-label-category').textContent = state.category ? state.category.name : 'Category';
+        dd.querySelectorAll('.bs-drop-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      } else if (kind === 'material') {
+        state.material = item.dataset.matSlug
+          ? { slug: item.dataset.matSlug, id: item.dataset.matId || item.dataset.matSlug, name: item.dataset.matName }
+          : null;
+        document.getElementById('bs-label-material').textContent = state.material ? state.material.name : 'Material';
+        dd.querySelectorAll('.bs-drop-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      } else if (kind === 'ready') {
+        state.readyToShip = item.dataset.ready || 'all';
+        document.getElementById('bs-label-ready').textContent = state.readyToShip === 'all' ? 'Ready to Ship' : `Ready: ${state.readyToShip === 'yes' ? 'Yes' : 'No'}`;
+        dd.querySelectorAll('.bs-drop-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      }
+
+      dd?.classList.remove('open');
+      if (Array.isArray(window.__bsUpdateScrollHints)) {
+        setTimeout(() => window.__bsUpdateScrollHints.forEach(fn => fn()), 50);
+      }
+      loadBestSellersPage(1);
+    });
+
+    document.getElementById('bs-price-apply')?.addEventListener('click', () => {
+      state.priceMin = document.getElementById('bs-price-min').value.trim();
+      state.priceMax = document.getElementById('bs-price-max').value.trim();
+      document.querySelector('[data-dropdown="price"]')?.classList.remove('open');
+      loadBestSellersPage(1);
+    });
+    document.querySelector('.bs-price-menu')?.addEventListener('click', e => e.stopPropagation());
+
+    document.getElementById('bsPillsList')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove]');
+      if (!btn) return;
+      const k = btn.dataset.remove;
+      if (k === 'category') { state.category = null; document.getElementById('bs-label-category').textContent = 'Category'; }
+      if (k === 'material') { state.material = null; document.getElementById('bs-label-material').textContent = 'Material'; }
+      if (k === 'ready') { state.readyToShip = 'all'; document.getElementById('bs-label-ready').textContent = 'Ready to Ship'; }
+      if (k === 'price') { state.priceMin = ''; state.priceMax = ''; document.getElementById('bs-price-min').value = ''; document.getElementById('bs-price-max').value = ''; }
+      loadBestSellersPage(1);
+    });
+
+    document.getElementById('bsClearAll')?.addEventListener('click', () => {
+      state.category = null; state.material = null; state.readyToShip = 'all'; state.priceMin = ''; state.priceMax = '';
+      document.getElementById('bs-label-category').textContent = 'Category';
+      document.getElementById('bs-label-material').textContent = 'Material';
+      document.getElementById('bs-label-ready').textContent = 'Ready to Ship';
+      document.getElementById('bs-price-min').value = '';
+      document.getElementById('bs-price-max').value = '';
+      loadBestSellersPage(1);
+    });
+
+    document.getElementById('bs-pagination')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-page]');
+      if (!btn || btn.disabled) return;
+      const targetPage = parseInt(btn.dataset.page, 10) || 1;
+      if (targetPage === currentPage) return;
+      loadBestSellersPage(targetPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // 产品卡片事件代理（Add 打开 Quick Order + Wishlist 心愿单切换）
+    document.getElementById('bs-products-grid')?.addEventListener('click', (e) => {
+      const addBtn = e.target.closest('.add-to-cart-btn');
+      if (addBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          openQuickOrderWithData(JSON.parse(addBtn.dataset.product));
+        } catch (err) {}
+        return;
+      }
+
+      const wishBtn = e.target.closest('.wishlist-btn');
+      if (wishBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const pid = wishBtn.dataset.productId;
+        const prod = (window.currentProducts || []).find(p => String(p.id) === String(pid));
+        if (prod) {
+          toggleWishlistItem(prod);
+          syncWishlistButtonsUI();
+        }
+        return;
+      }
+    });
+
+    ['quickOrderClose', 'quickOrderOverlay', 'quickOrderMobileClose', 'quickOrderMobileOverlay'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', closeQuickOrder);
+    });
+
+    window.addEventListener('wishlistUpdated', syncWishlistButtonsUI);
+
+    window.addEventListener('currencyChanged', () => {
+      if (window.currentProducts) {
+        const grid = document.getElementById('bs-products-grid');
+        if (grid) {
+          grid.innerHTML = window.currentProducts.map(renderCard).join('');
+          syncWishlistButtonsUI();
+        }
+      }
+    });
+
+    loadFilterMenus();
+    loadBestSellersPage(1);
+  });
+
+  // ============================================================
+  // Quick Order 完整版（与 shop.astro 完全一致：阶梯批发价 + 赠品轮播 + 实时库存上限校验）
+  // ============================================================
+  const quickOrderOverlay = document.getElementById('quickOrderOverlay');
+  const quickOrderModal = document.getElementById('quickOrderModal');
+  const quickOrderContent = document.getElementById('quickOrderContent');
+  const quickOrderMobileOverlay = document.getElementById('quickOrderMobileOverlay');
+  const quickOrderMobileSheet = document.getElementById('quickOrderMobileSheet');
+  const quickOrderMobileContent = document.getElementById('quickOrderMobileContent');
+  const mobileSheetHeader = document.getElementById('mobileSheetHeader');
+  const variationsCache = new Map();
+
+  function isMobile() { return window.innerWidth <= 768; }
+
+  function isQuickOrderStockAvailable(obj) {
+    if (!obj) return false;
+    if (obj.is_in_stock === false) return false;
+    if (obj.stock_status && obj.stock_status !== 'instock') return false;
+    const manages = Boolean(obj.managing_stock || obj.manage_stock);
+    const qty = obj.stock_quantity;
+    const allowBackorder = (obj.backorders === 'yes' || obj.backorders === 'notify');
+    if (manages && qty !== null && qty !== undefined && qty !== '' && Number(qty) <= 0 && !allowBackorder) return false;
+    return true;
+  }
+
+  function getQuickOrderStockLimit(obj) {
+    if (!obj) return null;
+    const manages = Boolean(obj.managing_stock || obj.manage_stock);
+    const qty = obj.stock_quantity;
+    const allowBackorder = (obj.backorders === 'yes' || obj.backorders === 'notify');
+    if (manages && !allowBackorder && qty !== null && qty !== undefined && qty !== '') {
+      return Math.max(0, parseInt(qty, 10) || 0);
+    }
+    return null;
+  }
+
+  window.openQuickOrderWithData = async function(product) {
+    try {
+      fetchAndSyncQuickGiftsData();
+      const mobile = isMobile();
+
+      if (mobile) {
+        quickOrderMobileOverlay.classList.add('active');
+        quickOrderMobileSheet.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        renderQuickOrderMobileLoading(product);
+      } else {
+        quickOrderOverlay.classList.add('active');
+        quickOrderModal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        renderQuickOrderLoading(product);
+      }
+
+      if (product.type === 'variable' && product.variations && product.variations.length > 0) {
+        if (variationsCache.has(product.id)) {
+          product.variationsData = variationsCache.get(product.id);
+        } else {
+          const response = await fetch(`/api/product-variations/${product.id}`);
+          if (response.ok) {
+            const variationsData = await response.json();
+            product.variationsData = variationsData;
+            variationsCache.set(product.id, variationsData);
+          }
+        }
+      }
+
+      try {
+        const idSet = new Set([Number(product.id)]);
+        if (Array.isArray(product.variationsData)) {
+          product.variationsData.forEach(v => { if (v && v.id) idSet.add(Number(v.id)); });
+        }
+        const stockRes = await fetch(`${API_BASE}/wp-json/custom/v1/stock?ids=${Array.from(idSet).join(',')}&_t=${Date.now()}`);
+        if (stockRes.ok) {
+          const stockData = await stockRes.json();
+          if (stockData.success && stockData.stocks) {
+            const pStock = stockData.stocks[product.id];
+            if (pStock) {
+              product.stock_status = pStock.stock_status;
+              product.stock_quantity = pStock.stock_quantity;
+              product.is_in_stock = pStock.is_in_stock;
+              product.managing_stock = pStock.managing_stock;
+            }
+            if (Array.isArray(product.variationsData)) {
+              product.variationsData.forEach(v => {
+                const vStock = stockData.stocks[v.id];
+                if (vStock) {
+                  v.stock_status = vStock.stock_status;
+                  v.stock_quantity = vStock.stock_quantity;
+                  v.is_in_stock = vStock.is_in_stock;
+                  v.managing_stock = vStock.managing_stock;
+                }
+              });
+            }
+          }
+        }
+      } catch (e) {}
+
+      window.currentProductData = product;
+      window.currentProductVariationsData = product.variationsData || [];
+      window.currentProductType = product.type || 'simple';
+
+      if (mobile) {
+        renderQuickOrderMobileContent(product);
+      } else {
+        renderQuickOrderContent(product);
+      }
+    } catch (error) {
+      console.error('打开Quick Order失败:', error);
+      closeQuickOrder();
+    }
+  };
+
+  function closeQuickOrder() {
+    quickOrderOverlay?.classList.remove('active');
+    quickOrderModal?.classList.remove('active');
+    quickOrderMobileOverlay?.classList.remove('active');
+    quickOrderMobileSheet?.classList.remove('active');
+    document.body.style.overflow = '';
+    stopQuickGiftAutoPlay();
+  }
+
+  function renderQuickOrderLoading(product) {
+    const mainImage = product.images?.[0]?.src || '';
+    const name = escapeHtml(product.name || '');
+    quickOrderContent.innerHTML = `
+      <div class="quick-order-images">
+        <div class="quick-order-main-image"><img src="${mainImage}" alt="${name}"></div>
+      </div>
+      <div class="quick-order-details">
+        <h2 class="quick-order-title">${name}</h2>
+        <div class="quick-order-loading">
+          <div class="loading-spinner"></div>
+          <p>Checking real-time inventory...</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderQuickOrderMobileLoading(product) {
+    const name = escapeHtml(product.name || '');
+    const mainImage = product.images?.[0]?.src || '';
+    const price = parseFloat(product.price) || 0;
+
+    mobileSheetHeader.innerHTML = `
+      <button class="mobile-sheet-close" id="quickOrderMobileClose" type="button"><i class="fa-solid fa-times"></i></button>
+      <div class="mobile-sheet-product-image"><img src="${mainImage}" alt="${name}" id="mobileSheetMainImg"></div>
+      <div class="mobile-sheet-header-right">
+        <div class="mobile-sheet-title">${name}</div>
+        <div class="mobile-sheet-price" id="mobileSheetPrice">${formatPrice(price)}</div>
+      </div>
+    `;
+    document.getElementById('quickOrderMobileClose')?.addEventListener('click', closeQuickOrder);
+    quickOrderMobileContent.innerHTML = `
+      <div class="quick-order-loading">
+        <div class="loading-spinner"></div>
+        <p>Checking real-time inventory...</p>
+      </div>
+    `;
+  }
+
+  function renderQuickOrderContent(product) {
+    const images = product.images || [];
+    const mainImage = images[0]?.src || '';
+    const price = parseFloat(product.price) || 0;
+    const regularPrice = parseFloat(product.regular_price) || 0;
+    const name = escapeHtml(product.name || '');
+    const attributes = product.attributes || [];
+    const variationsData = product.variationsData || [];
+    const type = product.type || 'simple';
+    const isVariable = type === 'variable' && variationsData.length > 0;
+
+    let html = '<div class="quick-order-images">';
+    html += `<div class="quick-order-main-image"><img src="${mainImage}" alt="${name}" id="quickOrderMainImg"></div>`;
+    if (images.length > 1) {
+      html += '<div class="quick-order-thumbnails">';
+      images.slice(0, 5).forEach((img, index) => {
+        html += `<div class="quick-order-thumb ${index === 0 ? 'active' : ''}" onclick="changeQuickOrderImage('${img.src}', this)"><img src="${img.src}" alt="${name}"></div>`;
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="quick-order-details">';
+    html += `<h2 class="quick-order-title">${name}</h2>`;
+
+    html += '<div id="quickOrderPriceContainer">';
+    if (regularPrice > price) {
+      html += `<div class="quick-order-price"><span class="quick-order-price-current">${formatPrice(price)}</span><span class="quick-order-price-regular">${formatPrice(regularPrice)}</span></div>`;
+    } else {
+      html += `<div class="quick-order-price">${formatPrice(price)}</div>`;
+    }
+    html += '</div>';
+
+    const simpleAvailable = !isVariable && isQuickOrderStockAvailable(product);
+    const simpleMaxQty = !isVariable ? getQuickOrderStockLimit(product) : null;
+
+    html += '<div id="quickOrderStockContainer">';
+    if (isVariable) {
+      html += '<div class="quick-order-stock-placeholder">Checking variant stock...</div>';
+    } else if (!simpleAvailable) {
+      html += '<div class="quick-order-stock out-of-stock"><i class="fa-solid fa-circle-xmark"></i> Out of Stock</div>';
+    } else {
+      html += `<div class="quick-order-stock in-stock"><i class="fa-solid fa-circle-check"></i> In Stock ${simpleMaxQty !== null ? '(' + simpleMaxQty + ' available)' : ''}</div>`;
+    }
+    html += '</div>';
+
+    // 阶梯批发价表
+    html += '<div class="quick-order-wholesale">';
+    html += '<div class="table-header"><div class="header-left"><i class="fa-solid fa-tag"></i><span>Wholesale & Volume Pricing</span></div><span class="header-badge">Tiered Discounts</span></div>';
+    html += '<div class="pricing-grid">';
+    html += `<div class="price-tier"><span class="tier-qty">1 – 9 pcs</span><span class="tier-price">${formatPrice(price)}</span><span class="tier-label">Regular</span></div>`;
+    html += `<div class="price-tier"><span class="tier-qty">10 – 49 pcs</span><span class="tier-price">${formatPrice(price * 0.97)}</span><span class="tier-save">Save 3%</span></div>`;
+    html += `<div class="price-tier"><span class="tier-qty">50 – 99 pcs</span><span class="tier-price">${formatPrice(price * 0.94)}</span><span class="tier-save">Save 6%</span></div>`;
+    html += `<div class="price-tier best"><span class="tier-qty">100+ pcs</span><span class="tier-price">${formatPrice(price * 0.90)}</span><span class="tier-badge">Best Value - Save 10%</span></div>`;
+    html += '</div></div>';
+
+    // 免费赠品轮播
+    html += '<div class="quick-gift-carousel" id="desktopQuickGiftCarousel">';
+    html += '<button type="button" class="quick-gift-btn-arrow" onclick="prevQuickGift(\'desktop\')"><i class="fa-solid fa-chevron-left"></i></button>';
+    html += '<div class="quick-gift-viewport"><div class="quick-gift-track" id="desktopQuickGiftTrack">';
+    QUICK_GIFTS_DATA.forEach(gift => {
+      html += `<div class="quick-gift-slide">
+        <img class="quick-gift-img" src="${gift.image}" alt="${escapeHtml(gift.name)}">
+        <div class="quick-gift-info">
+          <h4 class="quick-gift-name" title="${escapeHtml(gift.name)}">${escapeHtml(gift.name)}</h4>
+          <div class="quick-gift-pricing">
+            <span class="quick-gift-price">${formatPrice(parseFloat(gift.price))}</span>
+            <span class="quick-gift-tag">Complimentary Gift</span>
+          </div>
+        </div>
+        <button type="button" class="btn-add-quick-gift" onclick="addGiftDirectlyToCart(${gift.id}, '${gift.name.replace(/'/g, "\\'")}', '${gift.price}', '${gift.image}', this)">+ ADD FREE GIFT</button>
+      </div>`;
+    });
+    html += '</div></div>';
+    html += '<button type="button" class="quick-gift-btn-arrow" onclick="nextQuickGift(\'desktop\')"><i class="fa-solid fa-chevron-right"></i></button>';
+    html += '</div>';
+
+    if (isVariable && attributes.length > 0) {
+      attributes.forEach(attr => {
+        if (attr.variation && attr.options && attr.options.length > 0) {
+          html += `<div class="quick-order-section"><div class="quick-order-section-title">${escapeHtml(attr.name)}</div><div class="quick-order-options" data-attribute="${escapeHtml(attr.name)}">`;
+          attr.options.forEach((option, index) => {
+            html += `<button class="quick-order-option ${index === 0 ? 'selected' : ''}" data-value="${escapeHtml(option)}" onclick="selectQuickOrderOption(this, '${escapeHtml(attr.name).replace(/'/g, "\\'")}')" type="button">${escapeHtml(option)}</button>`;
+          });
+          html += '</div></div>';
+        }
+      });
+    }
+
+    html += '<div class="quick-order-section"><div class="quick-order-section-title">Quantity</div><div class="quick-order-quantity">';
+    html += '<button class="quick-order-qty-btn" onclick="changeQuickOrderQty(-1)" type="button"><i class="fa-solid fa-minus"></i></button>';
+    html += '<input type="number" class="quick-order-qty-input" id="quickOrderQty" value="1" min="1" readonly>';
+    html += '<button class="quick-order-qty-btn" onclick="changeQuickOrderQty(1)" type="button"><i class="fa-solid fa-plus"></i></button>';
+    html += '</div></div>';
+
+    const isSimpleOut = !isVariable && !simpleAvailable;
+    html += `<button class="quick-order-add-btn ${isSimpleOut ? 'disabled' : ''}" id="quickOrderAddBtn" onclick="addQuickOrderToCart(${product.id}, '${type}')" ${isSimpleOut ? 'disabled' : ''} type="button"><i class="fa-solid fa-cart-shopping"></i> ${isSimpleOut ? 'Out of Stock' : 'Add to Cart'}</button>`;
+    html += '</div>';
+
+    quickOrderContent.innerHTML = html;
+
+    if (isVariable) {
+      setTimeout(() => updateQuickOrderVariationStock(), 60);
+    }
+    startQuickGiftAutoPlay('desktop');
+  }
+
+  function renderQuickOrderMobileContent(product) {
+    const images = product.images || [];
+    const mainImage = images[0]?.src || '';
+    const name = escapeHtml(product.name || '');
+    const price = parseFloat(product.price) || 0;
+    const variationsData = product.variationsData || [];
+    const attributes = product.attributes || [];
+    const type = product.type || 'simple';
+    const isVariable = type === 'variable' && variationsData.length > 0;
+
+    mobileSheetHeader.innerHTML = `
+      <button class="mobile-sheet-close" id="quickOrderMobileClose" type="button"><i class="fa-solid fa-times"></i></button>
+      <div class="mobile-sheet-product-image"><img src="${mainImage}" alt="${name}" id="mobileSheetMainImg"></div>
+      <div class="mobile-sheet-header-right">
+        <div class="mobile-sheet-title">${name}</div>
+        <div class="mobile-sheet-price" id="mobileSheetPrice">${formatPrice(price)}</div>
+      </div>
+    `;
+    document.getElementById('quickOrderMobileClose')?.addEventListener('click', closeQuickOrder);
+
+    let html = '';
+    // 移动端阶梯批发价表
+    html += '<div class="mobile-quick-price-tiers">';
+    html += '<div class="mobile-tier-header"><div class="mobile-tier-title"><i class="fa-solid fa-tag"></i><span>Wholesale Pricing</span></div><span class="mobile-tier-badge">Tiered Discounts</span></div>';
+    html += '<div class="mobile-pricing-grid">';
+    html += `<div class="mobile-price-tier"><div class="mobile-tier-qty">1–9 pcs</div><div class="mobile-tier-price">${formatPrice(price)}</div><div class="mobile-tier-label">Regular</div></div>`;
+    html += `<div class="mobile-price-tier"><div class="mobile-tier-qty">10–49 pcs</div><div class="mobile-tier-price">${formatPrice(price * 0.97)}</div><div class="mobile-tier-save">Save 3%</div></div>`;
+    html += `<div class="mobile-price-tier"><div class="mobile-tier-qty">50–99 pcs</div><div class="mobile-tier-price">${formatPrice(price * 0.94)}</div><div class="mobile-tier-save">Save 6%</div></div>`;
+    html += `<div class="mobile-price-tier best"><div class="mobile-tier-qty">100+ pcs</div><div class="mobile-tier-price">${formatPrice(price * 0.90)}</div><div class="mobile-tier-best-badge">Best Value - Save 10%</div></div>`;
+    html += '</div></div>';
+
+    // 移动端免费赠品轮播
+    html += '<div class="quick-gift-carousel" id="mobileQuickGiftCarousel" style="margin-bottom:14px;">';
+    html += '<button type="button" class="quick-gift-btn-arrow" onclick="prevQuickGift(\'mobile\')"><i class="fa-solid fa-chevron-left"></i></button>';
+    html += '<div class="quick-gift-viewport"><div class="quick-gift-track" id="mobileQuickGiftTrack">';
+    QUICK_GIFTS_DATA.forEach(gift => {
+      html += `<div class="quick-gift-slide">
+        <img class="quick-gift-img" src="${gift.image}" alt="${escapeHtml(gift.name)}">
+        <div class="quick-gift-info">
+          <h4 class="quick-gift-name" title="${escapeHtml(gift.name)}">${escapeHtml(gift.name)}</h4>
+          <div class="quick-gift-pricing">
+            <span class="quick-gift-price">${formatPrice(parseFloat(gift.price))}</span>
+            <span class="quick-gift-tag">Complimentary</span>
+          </div>
+        </div>
+        <button type="button" class="btn-add-quick-gift" onclick="addGiftDirectlyToCart(${gift.id}, '${gift.name.replace(/'/g, "\\'")}', '${gift.price}', '${gift.image}', this)">+ ADD</button>
+      </div>`;
+    });
+    html += '</div></div>';
+    html += '<button type="button" class="quick-gift-btn-arrow" onclick="nextQuickGift(\'mobile\')"><i class="fa-solid fa-chevron-right"></i></button>';
+    html += '</div>';
+
+    if (isVariable && attributes.length > 0) {
+      attributes.forEach(attr => {
+        if (attr.variation && attr.options && attr.options.length > 0) {
+          const firstOption = attr.options[0];
+          const safeId = `mobileAttrValue_${attr.name.replace(/\s+/g, '_')}`;
+          html += `<div class="mobile-attribute-section"><div class="mobile-attribute-title"><span class="mobile-attribute-title-label">${escapeHtml(attr.name)}:</span><span class="mobile-attribute-title-value" id="${safeId}">${escapeHtml(firstOption)}</span></div><div class="mobile-attribute-options" data-attribute="${escapeHtml(attr.name)}">`;
+          attr.options.forEach((option, index) => {
+            html += `<button class="mobile-attribute-option ${index === 0 ? 'selected' : ''}" data-value="${escapeHtml(option)}" onclick="selectMobileAttribute(this, '${escapeHtml(attr.name).replace(/'/g, "\\'")}')" type="button">${escapeHtml(option)}</button>`;
+          });
+          html += '</div></div>';
+        }
+      });
+    }
+
+    const simpleAvailable = !isVariable && isQuickOrderStockAvailable(product);
+    const simpleMaxQty = !isVariable ? getQuickOrderStockLimit(product) : null;
+
+    html += '<div class="mobile-quantity-section"><div class="mobile-quantity-title">Quantity</div><div class="mobile-quantity-selector">';
+    html += '<button class="mobile-qty-btn" onclick="changeMobileQuantity(-1)" type="button"><i class="fa-solid fa-minus"></i></button>';
+    html += '<input type="number" class="mobile-qty-input" id="mobileQtyInput" value="1" min="1" readonly>';
+    html += '<button class="mobile-qty-btn" onclick="changeMobileQuantity(1)" type="button"><i class="fa-solid fa-plus"></i></button>';
+    html += '</div><div id="mobileStockStatus">';
+    if (!isVariable) {
+      html += !simpleAvailable
+        ? '<div class="mobile-stock-status out-of-stock"><i class="fa-solid fa-circle-xmark"></i> Out of Stock</div>'
+        : `<div class="mobile-stock-status in-stock"><i class="fa-solid fa-circle-check"></i> In Stock ${simpleMaxQty !== null ? '(' + simpleMaxQty + ' available)' : ''}</div>`;
+    }
+    html += '</div></div>';
+
+    const isSimpleOut = !isVariable && !simpleAvailable;
+    html += `<div class="mobile-quick-footer"><button class="mobile-quick-add-btn" id="mobileQuickAddBtn" onclick="addMobileQuickOrderToCart()" ${isSimpleOut ? 'disabled' : ''} type="button"><i class="fa-solid fa-cart-shopping"></i> ${isSimpleOut ? 'Out of Stock' : 'Add to Cart'}</button></div>`;
+
+    quickOrderMobileContent.innerHTML = html;
+
+    if (isVariable) {
+      setTimeout(() => updateMobileVariationStock(), 60);
+    }
+    startQuickGiftAutoPlay('mobile');
+  }
+
+  window.changeQuickOrderImage = function(src, element) {
+    const mainImg = document.getElementById('quickOrderMainImg');
+    if (mainImg) mainImg.src = src;
+    document.querySelectorAll('.quick-order-thumb').forEach(thumb => thumb.classList.remove('active'));
+    if (element) element.classList.add('active');
+  };
+
+  window.selectQuickOrderOption = function(element) {
+    const container = element.closest('.quick-order-options');
+    container.querySelectorAll('.quick-order-option').forEach(opt => opt.classList.remove('selected'));
+    element.classList.add('selected');
+    if (window.currentProductType === 'variable') updateQuickOrderVariationStock();
+  };
+
+  window.selectMobileAttribute = function(element, attrName) {
+    const container = element.closest('.mobile-attribute-options');
+    container.querySelectorAll('.mobile-attribute-option').forEach(opt => opt.classList.remove('selected'));
+    element.classList.add('selected');
+    const valueDisplay = document.getElementById(`mobileAttrValue_${attrName.replace(/\s+/g, '_')}`);
+    if (valueDisplay) valueDisplay.textContent = element.dataset.value;
+    if (window.currentProductType === 'variable') updateMobileVariationStock();
+  };
+
+  function updateWholesalePriceTable(basePrice) {
+    const priceTiers = document.querySelectorAll('.quick-order-wholesale .price-tier');
+    if (priceTiers.length === 0) return;
+    const prices = [basePrice, basePrice * 0.97, basePrice * 0.94, basePrice * 0.90];
+    priceTiers.forEach((tier, index) => {
+      const el = tier.querySelector('.tier-price');
+      if (el) el.textContent = formatPrice(prices[index]);
+    });
+  }
+
+  function updateMobileWholesalePriceTable(basePrice) {
+    const priceTiers = document.querySelectorAll('.mobile-pricing-grid .mobile-price-tier');
+    if (priceTiers.length === 0) return;
+    const prices = [basePrice, basePrice * 0.97, basePrice * 0.94, basePrice * 0.90];
+    priceTiers.forEach((tier, index) => {
+      const el = tier.querySelector('.mobile-tier-price');
+      if (el) el.textContent = formatPrice(prices[index]);
+    });
+  }
+
+  function updateQuickOrderVariationStock() {
+    const variationsData = window.currentProductVariationsData;
+    if (!variationsData || variationsData.length === 0) return;
+
+    const selectedAttributes = {};
+    document.querySelectorAll('.quick-order-options').forEach(group => {
+      const selected = group.querySelector('.quick-order-option.selected');
+      if (group.dataset.attribute && selected) selectedAttributes[group.dataset.attribute] = selected.dataset.value;
+    });
+
+    const matchedVariation = variationsData.find(v => v.attributes.every(attr => selectedAttributes[attr.name] === attr.option));
+    const stockContainer = document.getElementById('quickOrderStockContainer');
+    const priceContainer = document.getElementById('quickOrderPriceContainer');
+    const addBtn = document.getElementById('quickOrderAddBtn');
+    const mainImg = document.getElementById('quickOrderMainImg');
+
+    if (matchedVariation) {
+      const price = parseFloat(matchedVariation.price) || 0;
+      const regularPrice = parseFloat(matchedVariation.regular_price) || 0;
+      priceContainer.innerHTML = regularPrice > price
+        ? `<div class="quick-order-price"><span class="quick-order-price-current">${formatPrice(price)}</span><span class="quick-order-price-regular">${formatPrice(regularPrice)}</span></div>`
+        : `<div class="quick-order-price">${formatPrice(price)}</div>`;
+      updateWholesalePriceTable(price);
+
+      if (matchedVariation.image?.src && mainImg) mainImg.src = matchedVariation.image.src;
+
+      const childAvailable = isQuickOrderStockAvailable(matchedVariation);
+      const childMaxQty = getQuickOrderStockLimit(matchedVariation);
+
+      if (!childAvailable) {
+        stockContainer.innerHTML = '<div class="quick-order-stock out-of-stock"><i class="fa-solid fa-circle-xmark"></i> Out of Stock</div>';
+        addBtn.classList.add('disabled');
+        addBtn.disabled = true;
+        addBtn.innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Out of Stock';
+      } else {
+        stockContainer.innerHTML = `<div class="quick-order-stock in-stock"><i class="fa-solid fa-circle-check"></i> In Stock ${childMaxQty !== null ? '(' + childMaxQty + ' available)' : ''}</div>`;
+        addBtn.classList.remove('disabled');
+        addBtn.disabled = false;
+        addBtn.innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Add to Cart';
+
+        const qtyInp = document.getElementById('quickOrderQty');
+        if (qtyInp && childMaxQty !== null && childMaxQty > 0 && parseInt(qtyInp.value, 10) > childMaxQty) {
+          qtyInp.value = String(childMaxQty);
+        }
+      }
+    }
+  }
+
+  function updateMobileVariationStock() {
+    const variationsData = window.currentProductVariationsData;
+    if (!variationsData || variationsData.length === 0) return;
+
+    const selectedAttributes = {};
+    document.querySelectorAll('.mobile-attribute-options').forEach(group => {
+      const selected = group.querySelector('.mobile-attribute-option.selected');
+      if (group.dataset.attribute && selected) selectedAttributes[group.dataset.attribute] = selected.dataset.value;
+    });
+
+    const matchedVariation = variationsData.find(v => v.attributes.every(attr => selectedAttributes[attr.name] === attr.option));
+    const stockContainer = document.getElementById('mobileStockStatus');
+    const addBtn = document.getElementById('mobileQuickAddBtn');
+    const priceDisplay = document.getElementById('mobileSheetPrice');
+    const mobileMainImg = document.getElementById('mobileSheetMainImg');
+
+    if (matchedVariation) {
+      const price = parseFloat(matchedVariation.price) || 0;
+      if (priceDisplay) priceDisplay.textContent = formatPrice(price);
+      updateMobileWholesalePriceTable(price);
+      if (matchedVariation.image?.src && mobileMainImg) mobileMainImg.src = matchedVariation.image.src;
+
+      const childAvailable = isQuickOrderStockAvailable(matchedVariation);
+      const childMaxQty = getQuickOrderStockLimit(matchedVariation);
+
+      if (!childAvailable) {
+        stockContainer.innerHTML = '<div class="mobile-stock-status out-of-stock"><i class="fa-solid fa-circle-xmark"></i> Out of Stock</div>';
+        addBtn.disabled = true;
+        addBtn.innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Out of Stock';
+      } else {
+        stockContainer.innerHTML = `<div class="mobile-stock-status in-stock"><i class="fa-solid fa-circle-check"></i> In Stock ${childMaxQty !== null ? '(' + childMaxQty + ' available)' : ''}</div>`;
+        addBtn.disabled = false;
+        addBtn.innerHTML = '<i class="fa-solid fa-cart-shopping"></i> Add to Cart';
+
+        const qtyInp = document.getElementById('mobileQtyInput');
+        if (qtyInp && childMaxQty !== null && childMaxQty > 0 && parseInt(qtyInp.value, 10) > childMaxQty) {
+          qtyInp.value = String(childMaxQty);
+        }
+      }
+    }
+  }
+
+  window.changeQuickOrderQty = function(change) {
+    const input = document.getElementById('quickOrderQty');
+    if (!input) return;
+    const product = window.currentProductData || {};
+    const variationsData = window.currentProductVariationsData || [];
+    const isVariable = window.currentProductType === 'variable' && variationsData.length > 0;
+    let targetObj = product;
+    if (isVariable) {
+      const sel = {};
+      document.querySelectorAll('.quick-order-options').forEach(g => {
+        const s = g.querySelector('.quick-order-option.selected');
+        if (g.dataset.attribute && s) sel[g.dataset.attribute] = s.dataset.value;
+      });
+      targetObj = variationsData.find(v => v.attributes.every(attr => sel[attr.name] === attr.option));
+    }
+    const maxLimit = getQuickOrderStockLimit(targetObj);
+    let nextQty = Math.max(1, (parseInt(input.value, 10) || 1) + change);
+    if (change > 0 && maxLimit !== null && maxLimit > 0 && nextQty > maxLimit) nextQty = maxLimit;
+    input.value = nextQty;
+  };
+
+  window.changeMobileQuantity = function(delta) {
+    const input = document.getElementById('mobileQtyInput');
+    if (!input) return;
+    const product = window.currentProductData || {};
+    const variationsData = window.currentProductVariationsData || [];
+    const isVariable = window.currentProductType === 'variable' && variationsData.length > 0;
+    let targetObj = product;
+    if (isVariable) {
+      const sel = {};
+      document.querySelectorAll('.mobile-attribute-options').forEach(g => {
+        const s = g.querySelector('.mobile-attribute-option.selected');
+        if (g.dataset.attribute && s) sel[g.dataset.attribute] = s.dataset.value;
+      });
+      targetObj = variationsData.find(v => v.attributes.every(attr => sel[attr.name] === attr.option));
+    }
+    const maxLimit = getQuickOrderStockLimit(targetObj);
+    let nextQty = Math.max(1, (parseInt(input.value, 10) || 1) + delta);
+    if (delta > 0 && maxLimit !== null && maxLimit > 0 && nextQty > maxLimit) nextQty = maxLimit;
+    input.value = nextQty;
+  };
+
+  function calcTieredPrice(basePrice, qty) {
+    let finalPrice = basePrice;
+    if (qty >= 100) finalPrice = basePrice * 0.90;
+    else if (qty >= 50) finalPrice = basePrice * 0.94;
+    else if (qty >= 10) finalPrice = basePrice * 0.97;
+    return parseFloat(finalPrice.toFixed(2));
+  }
+
+  window.addQuickOrderToCart = async function(productId, productType) {
+    const qty = parseInt(document.getElementById('quickOrderQty')?.value, 10) || 1;
+    const selectedVariations = {};
+    document.querySelectorAll('.quick-order-section').forEach(section => {
+      const title = section.querySelector('.quick-order-section-title')?.textContent?.trim();
+      const selected = section.querySelector('.quick-order-option.selected');
+      if (title && selected && title !== 'Quantity') selectedVariations[title] = selected.textContent.trim();
+    });
+
+    const productData = window.currentProductData || {};
+    const variationsData = window.currentProductVariationsData || [];
+    const isVariable = productType === 'variable' && variationsData.length > 0;
+
+    let selectedVariation = null;
+    let basePrice = parseFloat(productData.price) || 0;
+    let productName = productData.name || '';
+    let productImage = productData.images?.[0]?.src || '';
+    let weight = 0;
+
+    if (isVariable) {
+      selectedVariation = variationsData.find(v => v.attributes.every(attr => selectedVariations[attr.name] === attr.option));
+      if (!selectedVariation || !isQuickOrderStockAvailable(selectedVariation)) {
+        alert('Sorry, this option is currently out of stock.');
+        return;
+      }
+      basePrice = parseFloat(selectedVariation.price) || 0;
+      weight = parseFloat(selectedVariation.weight) || 0;
+      if (selectedVariation.image?.src) productImage = selectedVariation.image.src;
+    } else {
+      if (!isQuickOrderStockAvailable(productData)) {
+        alert('Sorry, this product is currently out of stock.');
+        return;
+      }
+      weight = parseFloat(productData.weight) || 0;
+    }
+
+    let cart = [];
+    try { cart = JSON.parse(localStorage.getItem('ebbelle_cart') || '[]'); } catch (e) {}
+
+    const variationKey = Object.entries(selectedVariations).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}:${v}`).join('|');
+    const cartItemId = `${productId}_${isVariable ? (variationKey || 'var') : 'simple'}`;
+    const targetObj = isVariable ? selectedVariation : productData;
+    const maxLimit = getQuickOrderStockLimit(targetObj);
+    const existingIndex = cart.findIndex(item => item.cartItemId === cartItemId);
+    const existQty = existingIndex > -1 ? (parseInt(cart[existingIndex].quantity, 10) || 0) : 0;
+
+    if (maxLimit !== null && (existQty + qty) > maxLimit) {
+      alert(`Sorry, only ${maxLimit} unit(s) available in stock.`);
+      return;
+    }
+
+    if (existingIndex > -1) {
+      cart[existingIndex].quantity += qty;
+      cart[existingIndex].price = calcTieredPrice(basePrice, cart[existingIndex].quantity);
+      cart[existingIndex].basePrice = basePrice;
+    } else {
+      cart.push({
+        cartItemId,
+        id: productId,
+        name: isVariable && selectedVariation ? `${productName} - ${selectedVariation.attributes.map(a => a.option).join(', ')}` : productName,
+        price: calcTieredPrice(basePrice, qty),
+        basePrice,
+        quantity: qty,
+        weight,
+        image: productImage,
+        selectedVariants: isVariable ? selectedVariations : {},
+        variationId: selectedVariation?.id || null
+      });
+    }
+
+    localStorage.setItem('ebbelle_cart', JSON.stringify(cart));
+    window.dispatchEvent(new CustomEvent('cartUpdated', { detail: { cart } }));
+    closeQuickOrder();
+    setTimeout(() => {
+      document.getElementById('cartDrawer')?.classList.add('active');
+      document.getElementById('cartOverlay')?.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }, 250);
+  };
+
+  window.addMobileQuickOrderToCart = function() {
+    const productData = window.currentProductData || {};
+    const variationsData = window.currentProductVariationsData || [];
+    const isVariable = window.currentProductType === 'variable' && variationsData.length > 0;
+    const qty = parseInt(document.getElementById('mobileQtyInput')?.value, 10) || 1;
+
+    const selectedAttributes = {};
+    document.querySelectorAll('.mobile-attribute-options').forEach(group => {
+      const selected = group.querySelector('.mobile-attribute-option.selected');
+      if (group.dataset.attribute && selected) selectedAttributes[group.dataset.attribute] = selected.dataset.value;
+    });
+
+    let cart = [];
+    try { cart = JSON.parse(localStorage.getItem('ebbelle_cart') || '[]'); } catch (e) {}
+
+    let targetObj = productData;
+    let matchedVariation = null;
+    let basePrice = parseFloat(productData.price) || 0;
+    let weight = parseFloat(productData.weight) || 0;
+    let image = productData.images?.[0]?.src || '';
+    let cartItemId = `${productData.id}_simple`;
+    let itemName = productData.name;
+
+    if (isVariable) {
+      matchedVariation = variationsData.find(v => v.attributes.every(attr => selectedAttributes[attr.name] === attr.option));
+      if (!matchedVariation || !isQuickOrderStockAvailable(matchedVariation)) {
+        alert('Sorry, this option is currently out of stock.');
+        return;
+      }
+      targetObj = matchedVariation;
+      basePrice = parseFloat(matchedVariation.price) || 0;
+      weight = parseFloat(matchedVariation.weight) || parseFloat(productData.weight) || 0;
+      image = matchedVariation.image?.src || image;
+      const key = Object.entries(selectedAttributes).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}:${String(v).trim().replace(/\s+/g, '_')}`).join('|');
+      cartItemId = `${productData.id}_${key}`;
+      itemName = `${productData.name} - ${matchedVariation.attributes.map(a => a.option).join(', ')}`;
+    } else if (!isQuickOrderStockAvailable(productData)) {
+      alert('Sorry, this product is currently out of stock.');
+      return;
+    }
+
+    const maxLimit = getQuickOrderStockLimit(targetObj);
+    const existingIndex = cart.findIndex(item => item.cartItemId === cartItemId);
+    const existQty = existingIndex > -1 ? (parseInt(cart[existingIndex].quantity, 10) || 0) : 0;
+    if (maxLimit !== null && (existQty + qty) > maxLimit) {
+      alert(`Sorry, only ${maxLimit} unit(s) available in stock.`);
+      return;
+    }
+
+    if (existingIndex > -1) {
+      cart[existingIndex].quantity += qty;
+      cart[existingIndex].price = calcTieredPrice(basePrice, cart[existingIndex].quantity);
+      cart[existingIndex].basePrice = basePrice;
+    } else {
+      cart.push({
+        cartItemId,
+        id: productData.id,
+        name: itemName,
+        price: calcTieredPrice(basePrice, qty),
+        basePrice,
+        quantity: qty,
+        weight,
+        image,
+        selectedVariants: isVariable ? selectedAttributes : {},
+        variationId: matchedVariation?.id || null
+      });
+    }
+
+    localStorage.setItem('ebbelle_cart', JSON.stringify(cart));
+    window.dispatchEvent(new CustomEvent('cartUpdated', { detail: { cart } }));
+    closeQuickOrder();
+    setTimeout(() => {
+      document.getElementById('cartDrawer')?.classList.add('active');
+      document.getElementById('cartOverlay')?.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }, 250);
+  };
+</script>
